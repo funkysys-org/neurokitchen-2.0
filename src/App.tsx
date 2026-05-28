@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Sidebar, Section } from './components/Sidebar';
 import { ShoppingLists } from './sections/ShoppingLists';
 import { Inventory } from './sections/Inventory';
@@ -31,10 +31,6 @@ function App() {
     const stored = localStorage.getItem(USER_KEY);
     return stored ? JSON.parse(stored) as AuthUser : null;
   });
-
-  useEffect(() => {
-    if (token) setAuthToken(token);
-  }, [token]);
 
   const handleLogin = (newToken: string, newUser: AuthUser) => {
     localStorage.setItem(TOKEN_KEY, newToken);

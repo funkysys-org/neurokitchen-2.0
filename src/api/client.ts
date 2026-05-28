@@ -1,6 +1,6 @@
 const BASE = '/api';
 
-let authToken: string | null = null;
+let authToken: string | null = localStorage.getItem('grocy_token');
 
 export function setAuthToken(token: string | null) {
   authToken = token;
