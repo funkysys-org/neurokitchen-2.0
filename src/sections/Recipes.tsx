@@ -88,8 +88,8 @@ export function Recipes() {
         </button>
 
         <div className="card p-6">
-          <div className="flex items-start justify-between gap-4 mb-6">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 mb-6">
+            <div className="flex-1 min-w-0">
               <h2 className="text-xl font-semibold text-gray-800 mb-1">{selected.name}</h2>
               {selected.description && (
                 <p className="text-sm text-gray-500 leading-relaxed max-w-2xl"
@@ -97,18 +97,18 @@ export function Recipes() {
                 />
               )}
             </div>
-            <div className="flex items-center gap-2 bg-surface-50 rounded-xl px-3 py-2 border border-surface-200 flex-shrink-0">
+            <div className="flex items-center gap-2 bg-surface-50 rounded-xl px-3 py-2 border border-surface-200 self-start flex-shrink-0">
               <Users className="w-4 h-4 text-gray-400" />
               <button
                 onClick={() => setServings(s => Math.max(1, s - 1))}
-                className="w-6 h-6 flex items-center justify-center rounded hover:bg-surface-200 text-gray-500 transition-colors font-medium"
+                className="w-7 h-7 flex items-center justify-center rounded hover:bg-surface-200 text-gray-500 transition-colors font-medium"
               >
                 −
               </button>
               <span className="w-6 text-center font-semibold text-gray-700 text-sm">{servings}</span>
               <button
                 onClick={() => setServings(s => s + 1)}
-                className="w-6 h-6 flex items-center justify-center rounded hover:bg-surface-200 text-gray-500 transition-colors font-medium"
+                className="w-7 h-7 flex items-center justify-center rounded hover:bg-surface-200 text-gray-500 transition-colors font-medium"
               >
                 +
               </button>
@@ -166,8 +166,8 @@ export function Recipes() {
           )}
 
           {/* Actions */}
-          <div className="border-t border-surface-100 pt-4 mt-4 flex gap-3">
-            <button onClick={addToShoppingList} className="btn-secondary">
+          <div className="border-t border-surface-100 pt-4 mt-4 flex gap-3 flex-wrap">
+            <button onClick={addToShoppingList} className="btn-secondary flex-1 sm:flex-none justify-center">
               <ShoppingCart className="w-4 h-4" />
               Add Missing to Shopping List
             </button>

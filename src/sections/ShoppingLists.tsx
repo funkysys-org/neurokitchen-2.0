@@ -136,8 +136,8 @@ export function ShoppingLists() {
       {/* Add item */}
       <div className="card p-4">
         <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Add Item</h3>
-        <div className="flex gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-48">
+        <div className="flex flex-col gap-2">
+          <div className="relative">
             <input
               type="text"
               value={productSearch || addNote}
@@ -168,23 +168,25 @@ export function ShoppingLists() {
               </div>
             )}
           </div>
-          <input
-            type="number"
-            value={addAmount}
-            onChange={e => setAddAmount(e.target.value)}
-            min="0.01"
-            step="0.5"
-            placeholder="Qty"
-            className="input w-20"
-          />
-          <button
-            onClick={addItem}
-            disabled={adding || (!addNote.trim() && !selectedProductId)}
-            className="btn-primary"
-          >
-            <Plus className="w-4 h-4" />
-            Add
-          </button>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              value={addAmount}
+              onChange={e => setAddAmount(e.target.value)}
+              min="0.01"
+              step="0.5"
+              placeholder="Qty"
+              className="input w-24"
+            />
+            <button
+              onClick={addItem}
+              disabled={adding || (!addNote.trim() && !selectedProductId)}
+              className="btn-primary flex-1 justify-center"
+            >
+              <Plus className="w-4 h-4" />
+              Add
+            </button>
+          </div>
         </div>
       </div>
 
@@ -270,9 +272,9 @@ function ItemRow({
 
       <button
         onClick={() => onDelete(item.id)}
-        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-danger-50 hover:text-danger-500 transition-all duration-150 text-gray-300"
+        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1.5 md:p-1 rounded-lg hover:bg-danger-50 hover:text-danger-500 transition-all duration-150 text-gray-300"
       >
-        <Trash2 className="w-3.5 h-3.5" />
+        <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
       </button>
     </div>
   );

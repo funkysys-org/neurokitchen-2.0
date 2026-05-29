@@ -128,91 +128,160 @@ export function Inventory() {
         )}
       </div>
 
-      {/* Table */}
+      {/* Sort controls (mobile) */}
+      <div className="flex gap-2 md:hidden flex-wrap">
+        {(['name', 'amount', 'best_before_date'] as SortKey[]).map(key => (
+          <button
+            key={key}
+            onClick={() => handleSort(key)}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+              sortKey === key
+                ? 'bg-primary-600 text-white border-primary-600'
+                : 'bg-white border-surface-200 text-gray-500'
+            }`}
+          >
+            {key === 'name' ? 'Name' : key === 'amount' ? 'Stock' : 'Expiry'}
+            {sortKey === key && <span className="ml-1">{sortAsc ? '↑' : '↓'}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* Desktop Table / Mobile Cards */}
       <div className="card overflow-hidden">
         {filtered.length === 0 ? (
           <EmptyState icon={Package} title="No products found" description="Your inventory is empty or no products match your search." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-surface-100 bg-surface-50">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    <button onClick={() => handleSort('name')} className="hover:text-gray-600 transition-colors">
-                      Product <SortIcon col="name" />
-                    </button>
-                  </th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    <button onClick={() => handleSort('amount')} className="hover:text-gray-600 transition-colors">
-                      In Stock <SortIcon col="amount" />
-                    </button>
-                  </th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    <button onClick={() => handleSort('best_before_date')} className="hover:text-gray-600 transition-colors">
-                      Best Before <SortIcon col="best_before_date" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(entry => {
-                  const days = daysUntil(entry.best_before_date);
-                  const belowMin = (entry.product?.min_stock_amount ?? 0) > 0 && entry.amount < (entry.product?.min_stock_amount ?? 0);
-                  const expiringSoon = days !== null && days <= 7;
-                  const expired = days !== null && days < 0;
+          <>
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-surface-100 bg-surface-50">
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                      <button onClick={() => handleSort('name')} className="hover:text-gray-600 transition-colors">
+                        Product <SortIcon col="name" />
+                      </button>
+                    </th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                      <button onClick={() => handleSort('amount')} className="hover:text-gray-600 transition-colors">
+                        In Stock <SortIcon col="amount" />
+                      </button>
+                    </th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                      <button onClick={() => handleSort('best_before_date')} className="hover:text-gray-600 transition-colors">
+                        Best Before <SortIcon col="best_before_date" />
+                      </button>
+                    </th>
+                    <th className="px-4 py-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(entry => {
+                    const days = daysUntil(entry.best_before_date);
+                    const belowMin = (entry.product?.min_stock_amount ?? 0) > 0 && entry.amount < (entry.product?.min_stock_amount ?? 0);
+                    const expiringSoon = days !== null && days <= 7;
+                    const expired = days !== null && days < 0;
+                    return (
+                      <tr key={entry.product_id} className="border-b border-surface-100 last:border-0 hover:bg-surface-50 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-gray-700">{entry.product?.name ?? `Product #${entry.product_id}`}</span>
+                            {belowMin && <span className="badge-warning">Low Stock</span>}
+                            {expired && <span className="badge-danger">Expired</span>}
+                            {!expired && expiringSoon && <span className="badge-warning">Expiring</span>}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span className={`font-medium ${belowMin ? 'text-warning-600' : 'text-gray-700'}`}>
+                            {entry.amount % 1 === 0 ? entry.amount : entry.amount.toFixed(2)}
+                          </span>
+                          <span className="text-gray-400 ml-1">
+                            {entry.quantity_unit_stock?.name_plural ?? entry.quantity_unit_stock?.name ?? ''}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {days === null ? (
+                            <span className="text-gray-300">—</span>
+                          ) : (
+                            <span className={expired ? 'text-danger-600' : expiringSoon ? 'text-warning-600' : 'text-gray-500'}>
+                              {expired ? `${Math.abs(days)}d ago` : days === 0 ? 'Today' : `${days}d`}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1 justify-end">
+                            <button
+                              onClick={() => { setActionProductId(entry.product_id); setActionType('add'); }}
+                              className="p-1.5 rounded-lg hover:bg-success-50 hover:text-success-600 text-gray-400 transition-colors"
+                              title="Add stock"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => { setActionProductId(entry.product_id); setActionType('consume'); }}
+                              className="p-1.5 rounded-lg hover:bg-danger-50 hover:text-danger-600 text-gray-400 transition-colors"
+                              title="Consume"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-                  return (
-                    <tr key={entry.product_id} className="border-b border-surface-100 last:border-0 hover:bg-surface-50 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-700">{entry.product?.name ?? `Product #${entry.product_id}`}</span>
-                          {belowMin && <span className="badge-warning">Low Stock</span>}
-                          {expired && <span className="badge-danger">Expired</span>}
-                          {!expired && expiringSoon && <span className="badge-warning">Expiring</span>}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={`font-medium ${belowMin ? 'text-warning-600' : 'text-gray-700'}`}>
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-surface-100">
+              {filtered.map(entry => {
+                const days = daysUntil(entry.best_before_date);
+                const belowMin = (entry.product?.min_stock_amount ?? 0) > 0 && entry.amount < (entry.product?.min_stock_amount ?? 0);
+                const expiringSoon = days !== null && days <= 7;
+                const expired = days !== null && days < 0;
+                return (
+                  <div key={entry.product_id} className="flex items-center gap-3 px-4 py-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-gray-700 text-sm">{entry.product?.name ?? `Product #${entry.product_id}`}</span>
+                        {belowMin && <span className="badge-warning">Low</span>}
+                        {expired && <span className="badge-danger">Expired</span>}
+                        {!expired && expiringSoon && <span className="badge-warning">Expiring</span>}
+                      </div>
+                      <div className="flex items-center gap-3 mt-0.5">
+                        <span className={`text-sm ${belowMin ? 'text-warning-600' : 'text-gray-500'}`}>
                           {entry.amount % 1 === 0 ? entry.amount : entry.amount.toFixed(2)}
+                          {' '}{entry.quantity_unit_stock?.name_plural ?? entry.quantity_unit_stock?.name ?? ''}
                         </span>
-                        <span className="text-gray-400 ml-1">
-                          {entry.quantity_unit_stock?.name_plural ?? entry.quantity_unit_stock?.name ?? ''}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {days === null ? (
-                          <span className="text-gray-300">—</span>
-                        ) : (
-                          <span className={expired ? 'text-danger-600' : expiringSoon ? 'text-warning-600' : 'text-gray-500'}>
-                            {expired ? `${Math.abs(days)}d ago` : days === 0 ? 'Today' : `${days}d`}
+                        {days !== null && (
+                          <span className={`text-xs ${expired ? 'text-danger-600' : expiringSoon ? 'text-warning-600' : 'text-gray-400'}`}>
+                            {expired ? `Expired ${Math.abs(days)}d ago` : days === 0 ? 'Expires today' : `Exp. ${days}d`}
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1 justify-end">
-                          <button
-                            onClick={() => { setActionProductId(entry.product_id); setActionType('add'); }}
-                            className="p-1.5 rounded-lg hover:bg-success-50 hover:text-success-600 text-gray-400 transition-colors"
-                            title="Add stock"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => { setActionProductId(entry.product_id); setActionType('consume'); }}
-                            className="p-1.5 rounded-lg hover:bg-danger-50 hover:text-danger-600 text-gray-400 transition-colors"
-                            title="Consume"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => { setActionProductId(entry.product_id); setActionType('add'); }}
+                        className="p-2 rounded-xl bg-success-50 text-success-600 active:bg-success-100 transition-colors"
+                        title="Add stock"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => { setActionProductId(entry.product_id); setActionType('consume'); }}
+                        className="p-2 rounded-xl bg-danger-50 text-danger-500 active:bg-danger-100 transition-colors"
+                        title="Consume"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
