@@ -5,8 +5,10 @@ import { GrocyRecipe, GrocyRecipePosition, GrocyProduct } from '../api/types';
 import { SkeletonCard } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { useLocale } from '../i18n';
 
 export function Recipes() {
+  const { t } = useLocale();
   const [recipes, setRecipes] = useState<GrocyRecipe[]>([]);
   const [products, setProducts] = useState<GrocyProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,7 +31,7 @@ export function Recipes() {
       setRecipes(recipesData);
       setProducts(productsData);
     } catch {
-      setError('Could not load recipes. Check your Grocy connection.');
+      setError(t.recipes_error);
     } finally {
       setLoading(false);
     }
@@ -84,7 +86,7 @@ export function Recipes() {
       <div className="animate-fade-in space-y-5">
         <button onClick={() => setSelected(null)} className="btn-ghost">
           <ChevronLeft className="w-4 h-4" />
-          All Recipes
+          {t.recipes_back}
         </button>
 
         <div className="card p-6">
@@ -112,12 +114,12 @@ export function Recipes() {
               >
                 +
               </button>
-              <span className="text-xs text-gray-400 ml-1">servings</span>
+              <span className="text-xs text-gray-400 ml-1">{t.recipes_servings}</span>
             </div>
           </div>
 
           {/* Ingredients */}
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Ingredients</h3>
+          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">{t.recipes_ingredients}</h3>
           {posLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -125,7 +127,7 @@ export function Recipes() {
               ))}
             </div>
           ) : positions.length === 0 ? (
-            <p className="text-sm text-gray-400 py-4">No ingredients listed.</p>
+            <p className="text-sm text-gray-400 py-4">{t.recipes_no_ingredients}</p>
           ) : (
             <div className="space-y-1.5 mb-6">
               {positions.map(pos => {
@@ -154,7 +156,7 @@ export function Recipes() {
                 className="flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors"
               >
                 {showInstructions ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                {showInstructions ? 'Hide' : 'Show'} Instructions
+                {showInstructions ? t.recipes_hide_instructions : t.recipes_show_instructions}
               </button>
               {showInstructions && (
                 <div
@@ -169,7 +171,7 @@ export function Recipes() {
           <div className="border-t border-surface-100 pt-4 mt-4 flex gap-3 flex-wrap">
             <button onClick={addToShoppingList} className="btn-secondary flex-1 sm:flex-none justify-center">
               <ShoppingCart className="w-4 h-4" />
-              Add Missing to Shopping List
+              {t.recipes_add_to_shopping}
             </button>
           </div>
         </div>
@@ -185,7 +187,7 @@ export function Recipes() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search recipes..."
+          placeholder={t.recipes_search_placeholder}
           className="input pl-9"
         />
       </div>
@@ -193,8 +195,8 @@ export function Recipes() {
       {filtered.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No recipes found"
-          description="Add recipes in Grocy to see them here."
+          title={t.recipes_empty_title}
+          description={t.recipes_empty_description}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -213,7 +215,7 @@ export function Recipes() {
                   {recipe.base_servings && (
                     <div className="flex items-center gap-1 mt-1">
                       <Users className="w-3 h-3 text-gray-400" />
-                      <span className="text-xs text-gray-400">{recipe.base_servings} servings</span>
+                      <span className="text-xs text-gray-400">{recipe.base_servings} {t.recipes_servings}</span>
                     </div>
                   )}
                 </div>

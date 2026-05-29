@@ -5,8 +5,10 @@ import { GrocyShoppingList, GrocyShoppingListItem, GrocyProduct } from '../api/t
 import { SkeletonRow } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { useLocale } from '../i18n';
 
 export function ShoppingLists() {
+  const { t } = useLocale();
   const [lists, setLists] = useState<GrocyShoppingList[]>([]);
   const [activeListId, setActiveListId] = useState<number | null>(null);
   const [items, setItems] = useState<GrocyShoppingListItem[]>([]);
@@ -34,7 +36,7 @@ export function ShoppingLists() {
         setActiveListId(listsData[0].id);
       }
     } catch {
-      setError('Could not load shopping lists. Check your Grocy connection.');
+      setError(t.shopping_error);
     } finally {
       setLoading(false);
     }
@@ -135,7 +137,7 @@ export function ShoppingLists() {
 
       {/* Add item */}
       <div className="card p-4">
-        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Add Item</h3>
+        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">{t.shopping_add_heading}</h3>
         <div className="flex flex-col gap-2">
           <div className="relative">
             <input
@@ -147,7 +149,7 @@ export function ShoppingLists() {
                 setAddNote(val);
                 if (!val) setSelectedProductId(null);
               }}
-              placeholder="Product name or note..."
+              placeholder={t.shopping_item_placeholder}
               className="input"
             />
             {productSearch && filteredProducts.length > 0 && !selectedProductId && (
@@ -175,7 +177,7 @@ export function ShoppingLists() {
               onChange={e => setAddAmount(e.target.value)}
               min="0.01"
               step="0.5"
-              placeholder="Qty"
+              placeholder={t.shopping_qty_placeholder}
               className="input w-24"
             />
             <button
@@ -184,7 +186,7 @@ export function ShoppingLists() {
               className="btn-primary flex-1 justify-center"
             >
               <Plus className="w-4 h-4" />
-              Add
+              {t.shopping_add_btn}
             </button>
           </div>
         </div>
@@ -197,8 +199,8 @@ export function ShoppingLists() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={ShoppingCart}
-            title="List is empty"
-            description="Add items above to start your shopping list."
+            title={t.shopping_empty_title}
+            description={t.shopping_empty_description}
           />
         ) : (
           <>
@@ -207,7 +209,7 @@ export function ShoppingLists() {
               <div>
                 <div className="px-4 py-2 bg-surface-50 border-b border-surface-100">
                   <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    To get ({pending.length})
+                    {t.shopping_to_get(pending.length)}
                   </span>
                 </div>
                 {pending.map(item => (
@@ -221,7 +223,7 @@ export function ShoppingLists() {
               <div>
                 <div className="px-4 py-2 bg-surface-50 border-b border-surface-100">
                   <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    Done ({done.length})
+                    {t.shopping_done(done.length)}
                   </span>
                 </div>
                 {done.map(item => (

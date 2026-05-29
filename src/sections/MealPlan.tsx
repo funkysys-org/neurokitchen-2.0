@@ -4,14 +4,10 @@ import { grocyGet, grocyPost, grocyDelete } from '../api/client';
 import { GrocyMealPlanItem, GrocyRecipe } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorMessage } from '../components/ErrorMessage';
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner'];
+import { useLocale } from '../i18n';
 
 function normalizeDay(day: string | undefined): string {
   if (!day) return '';
-  // Strip time component, hash suffixes, and any extra data
-  // Handles: "2026-06-04 00:00:00", "2026-06-04#3", "2026-06-04T12:00:00Z"
   return day.split('T')[0].split(' ')[0].split('#')[0];
 }
 
@@ -20,29 +16,41 @@ function getWeekDates(offset: number): string[] {
   const day = now.getDay();
   const monday = new Date(now);
   monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1) + offset * 7);
-  return DAYS.map((_, i) => {
+  return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     return d.toISOString().split('T')[0];
   });
 }
 
-function getMealTypeLabel(note: string | undefined): string | null {
+// Recognise both English and Italian stored values so existing Grocy data keeps working
+const ENGLISH_MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner'];
+const MEAL_TYPE_MAP: Record<string, string> = {
+  breakfast: 'Breakfast', colazione: 'Breakfast',
+  lunch: 'Lunch', pranzo: 'Lunch',
+  dinner: 'Dinner', supper: 'Dinner', cena: 'Dinner',
+};
+
+function getMealTypeKey(note: string | undefined): string | null {
   if (!note) return null;
   const lower = note.toLowerCase();
-  if (lower.startsWith('breakfast')) return 'Breakfast';
-  if (lower.startsWith('lunch')) return 'Lunch';
-  if (lower.startsWith('dinner') || lower.startsWith('supper')) return 'Dinner';
+  for (const [prefix, key] of Object.entries(MEAL_TYPE_MAP)) {
+    if (lower.startsWith(prefix)) return key;
+  }
   return null;
 }
 
 export function MealPlan() {
+  const { t } = useLocale();
+  const DAYS = t.mealplan_days;
+  const MEAL_TYPES = t.mealplan_meal_types;
+
   const [weekOffset, setWeekOffset] = useState(0);
   const [mealPlan, setMealPlan] = useState<GrocyMealPlanItem[]>([]);
   const [recipes, setRecipes] = useState<GrocyRecipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [addSlot, setAddSlot] = useState<{ day: string; type: string } | null>(null);
+  const [addSlot, setAddSlot] = useState<{ day: string; type: string; typeKey: string } | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
   const [noteText, setNoteText] = useState('');
   const [addServings, setAddServings] = useState(2);
@@ -64,19 +72,25 @@ export function MealPlan() {
       setMealPlan(enriched);
       setRecipes(recipesData);
     } catch {
-      setError('Could not load meal plan. Check your Grocy connection.');
+      setError(t.mealplan_error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.mealplan_error]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const getItemsForSlot = (date: string, mealType: string): GrocyMealPlanItem[] =>
-    mealPlan.filter(item => normalizeDay(item.day) === date && getMealTypeLabel(item.note) === mealType);
+  // Map English canonical key → current locale's display label
+  const mealTypeDisplay = (key: string): string => {
+    const idx = ENGLISH_MEAL_TYPES.indexOf(key);
+    return idx >= 0 ? MEAL_TYPES[idx] : key;
+  };
+
+  const getItemsForSlot = (date: string, mealTypeKey: string): GrocyMealPlanItem[] =>
+    mealPlan.filter(item => normalizeDay(item.day) === date && getMealTypeKey(item.note) === mealTypeKey);
 
   const getUnclassifiedItems = (date: string): GrocyMealPlanItem[] =>
-    mealPlan.filter(item => normalizeDay(item.day) === date && getMealTypeLabel(item.note) === null);
+    mealPlan.filter(item => normalizeDay(item.day) === date && getMealTypeKey(item.note) === null);
 
   const addMeal = async (recipe: GrocyRecipe) => {
     if (!addSlot) return;
@@ -85,7 +99,7 @@ export function MealPlan() {
         day: addSlot.day,
         recipe_id: recipe.id,
         recipe_servings: addServings,
-        note: addSlot.type,
+        note: addSlot.typeKey, // always store English key
         type: 'recipe',
       });
       setAddSlot(null);
@@ -101,7 +115,7 @@ export function MealPlan() {
     try {
       await grocyPost('objects/meal_plan', {
         day: addSlot.day,
-        note: `${addSlot.type}: ${noteText}`,
+        note: `${addSlot.typeKey}: ${noteText}`,
         type: 'note',
       });
       setAddSlot(null);
@@ -132,7 +146,7 @@ export function MealPlan() {
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr + 'T12:00:00');
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(t.mealplan_date_locale, { month: 'short', day: 'numeric' });
   };
 
   const hasAnyItemThisWeek = mealPlan.some(item => weekDates.includes(normalizeDay(item.day)));
@@ -149,7 +163,7 @@ export function MealPlan() {
         </button>
         <div className="flex-1 text-center">
           <span className="font-medium text-gray-700 text-sm">
-            {weekOffset === 0 ? 'This Week' : weekOffset === 1 ? 'Next Week' : weekOffset === -1 ? 'Last Week' : `Week of ${formatDate(weekDates[0])}`}
+            {weekOffset === 0 ? t.mealplan_this_week : weekOffset === 1 ? t.mealplan_next_week : weekOffset === -1 ? t.mealplan_last_week : t.mealplan_week_of(formatDate(weekDates[0]))}
           </span>
           <span className="text-xs text-gray-400 block">
             {formatDate(weekDates[0])} – {formatDate(weekDates[6])}
@@ -161,10 +175,10 @@ export function MealPlan() {
         <button
           onClick={addWeekToShoppingList}
           className="btn-secondary"
-          title="Add week's missing ingredients to shopping list"
+          title={t.mealplan_add_shopping}
         >
           <ShoppingCart className="w-4 h-4" />
-          <span className="hidden sm:inline">Add to Shopping</span>
+          <span className="hidden sm:inline">{t.mealplan_add_shopping}</span>
         </button>
       </div>
 
@@ -174,7 +188,7 @@ export function MealPlan() {
           {DAYS.map(d => (
             <div key={d} className="space-y-2">
               <div className="h-6 bg-surface-100 rounded animate-pulse" />
-              {MEAL_TYPES.map(t => <div key={t} className="h-20 bg-surface-100 rounded-xl animate-pulse" />)}
+              {MEAL_TYPES.map(mt => <div key={mt} className="h-20 bg-surface-100 rounded-xl animate-pulse" />)}
             </div>
           ))}
         </div>
@@ -192,18 +206,18 @@ export function MealPlan() {
             </div>
 
             {/* Typed meal rows */}
-            {MEAL_TYPES.map(mealType => (
-              <div key={mealType} className="mb-3">
-                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-1">{mealType}</div>
+            {ENGLISH_MEAL_TYPES.map((mealTypeKey, idx) => (
+              <div key={mealTypeKey} className="mb-3">
+                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-1">{MEAL_TYPES[idx]}</div>
                 <div className="grid grid-cols-7 gap-2">
                   {weekDates.map((date) => {
-                    const items = getItemsForSlot(date, mealType);
+                    const items = getItemsForSlot(date, mealTypeKey);
                     return (
                       <div key={date} className="space-y-1">
                         {items.map(item => (
                           <MealCard key={item.id} item={item} onRemove={removeMeal} />
                         ))}
-                        <AddCell onClick={() => setAddSlot({ day: date, type: mealType })} />
+                        <AddCell onClick={() => setAddSlot({ day: date, type: MEAL_TYPES[idx], typeKey: mealTypeKey })} />
                       </div>
                     );
                   })}
@@ -214,7 +228,7 @@ export function MealPlan() {
             {/* Other row */}
             {hasUnclassifiedThisWeek && (
               <div className="mb-3">
-                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-1">Other</div>
+                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-1">{t.mealplan_other}</div>
                 <div className="grid grid-cols-7 gap-2">
                   {weekDates.map((date) => {
                     const items = getUnclassifiedItems(date);
@@ -244,8 +258,8 @@ export function MealPlan() {
         <div className="md:hidden space-y-2">
           {weekDates.map((date, i) => {
             const dayItems = [
-              ...MEAL_TYPES.flatMap(t => getItemsForSlot(date, t).map(item => ({ item, type: t }))),
-              ...getUnclassifiedItems(date).map(item => ({ item, type: 'Other' })),
+              ...ENGLISH_MEAL_TYPES.flatMap((key, idx) => getItemsForSlot(date, key).map(item => ({ item, type: MEAL_TYPES[idx] }))),
+              ...getUnclassifiedItems(date).map(item => ({ item, type: t.mealplan_other })),
             ];
             const isToday = date === new Date().toISOString().split('T')[0];
             return (
@@ -255,16 +269,16 @@ export function MealPlan() {
                   <div>
                     <span className={`text-sm font-semibold ${isToday ? 'text-primary-700' : 'text-gray-700'}`}>{DAYS[i]}</span>
                     <span className="text-xs text-gray-400 ml-2">{formatDate(date)}</span>
-                    {isToday && <span className="ml-2 text-xs font-medium text-primary-600 bg-primary-100 px-1.5 py-0.5 rounded-full">Today</span>}
+                    {isToday && <span className="ml-2 text-xs font-medium text-primary-600 bg-primary-100 px-1.5 py-0.5 rounded-full">{t.mealplan_today}</span>}
                   </div>
                 </div>
                 {/* Meal slots */}
                 <div className="divide-y divide-surface-100">
-                  {MEAL_TYPES.map(mealType => {
-                    const items = getItemsForSlot(date, mealType);
+                  {ENGLISH_MEAL_TYPES.map((mealTypeKey, idx) => {
+                    const items = getItemsForSlot(date, mealTypeKey);
                     return (
-                      <div key={mealType} className="flex items-start gap-3 px-4 py-2.5">
-                        <span className="text-xs font-medium text-gray-400 uppercase tracking-wider w-16 flex-shrink-0 pt-1">{mealType.slice(0, 5)}</span>
+                      <div key={mealTypeKey} className="flex items-start gap-3 px-4 py-2.5">
+                        <span className="text-xs font-medium text-gray-400 uppercase tracking-wider w-16 flex-shrink-0 pt-1">{MEAL_TYPES[idx].slice(0, 5)}</span>
                         <div className="flex-1 min-w-0 space-y-1">
                           {items.map(item => (
                             <div key={item.id} className="flex items-center gap-2 bg-surface-50 rounded-lg px-2.5 py-1.5">
@@ -283,11 +297,11 @@ export function MealPlan() {
                             </div>
                           ))}
                           <button
-                            onClick={() => setAddSlot({ day: date, type: mealType })}
+                            onClick={() => setAddSlot({ day: date, type: MEAL_TYPES[idx], typeKey: mealTypeKey })}
                             className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-primary-500 transition-colors py-0.5"
                           >
                             <Plus className="w-3 h-3" />
-                            Add
+                            {t.mealplan_add_btn}
                           </button>
                         </div>
                       </div>
@@ -303,8 +317,8 @@ export function MealPlan() {
       {!hasAnyItemThisWeek && !loading && (
         <EmptyState
           icon={CalendarDays}
-          title="No meals planned"
-          description="Click any + to add a recipe or note to your meal plan."
+          title={t.mealplan_empty_title}
+          description={t.mealplan_empty_description}
         />
       )}
 
@@ -317,7 +331,7 @@ export function MealPlan() {
           <div className="card p-6 w-full max-w-md animate-fade-in" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-gray-800">
-                Add {addSlot.type} — {formatDate(addSlot.day)}
+                {t.mealplan_modal_add(addSlot.type, formatDate(addSlot.day))}
               </h3>
               <button
                 onClick={() => { setAddSlot(null); setRecipeSearch(''); setNoteText(''); }}
@@ -328,18 +342,18 @@ export function MealPlan() {
             </div>
 
             <div className="mb-4">
-              <label className="text-xs font-medium text-gray-400 uppercase tracking-wider block mb-2">Recipe</label>
+              <label className="text-xs font-medium text-gray-400 uppercase tracking-wider block mb-2">{t.mealplan_recipe_label}</label>
               <input
                 type="text"
                 value={recipeSearch}
                 onChange={e => setRecipeSearch(e.target.value)}
-                placeholder="Search recipes..."
+                placeholder={t.mealplan_recipe_search}
                 className="input mb-2"
                 autoFocus
               />
               <div className="max-h-40 overflow-y-auto rounded-lg border border-surface-200">
                 {filteredRecipes.length === 0 ? (
-                  <p className="text-sm text-gray-400 text-center py-4">No recipes found</p>
+                  <p className="text-sm text-gray-400 text-center py-4">{t.mealplan_no_recipes}</p>
                 ) : (
                   filteredRecipes.map(r => (
                     <button
@@ -354,7 +368,7 @@ export function MealPlan() {
                 )}
               </div>
               <div className="flex items-center gap-2 mt-2">
-                <span className="text-xs text-gray-400">Servings:</span>
+                <span className="text-xs text-gray-400">{t.mealplan_servings_label}</span>
                 <input
                   type="number"
                   value={addServings}
@@ -366,17 +380,17 @@ export function MealPlan() {
             </div>
 
             <div className="border-t border-surface-100 pt-4">
-              <label className="text-xs font-medium text-gray-400 uppercase tracking-wider block mb-2">Or add a note</label>
+              <label className="text-xs font-medium text-gray-400 uppercase tracking-wider block mb-2">{t.mealplan_note_label}</label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={noteText}
                   onChange={e => setNoteText(e.target.value)}
-                  placeholder="e.g. Leftovers, Restaurant..."
+                  placeholder={t.mealplan_note_placeholder}
                   className="input flex-1"
                   onKeyDown={e => e.key === 'Enter' && addNote()}
                 />
-                <button onClick={addNote} disabled={!noteText.trim()} className="btn-secondary">Add</button>
+                <button onClick={addNote} disabled={!noteText.trim()} className="btn-secondary">{t.mealplan_add_btn}</button>
               </div>
             </div>
           </div>

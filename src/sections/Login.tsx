@@ -1,5 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { useLocale } from '../i18n';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 function NeuroKitchenLogo({ className = '' }: { className?: string }) {
   return (
@@ -21,19 +23,20 @@ export interface AuthUser {
   last_name?: string;
 }
 
-const FOOD_FEATURES = [
-  { icon: '🥦', label: 'Smart Inventory' },
-  { icon: '🍽️', label: 'Meal Planning' },
-  { icon: '🛒', label: 'Shopping Lists' },
-  { icon: '🤖', label: 'AI Assistant' },
-];
-
 export function Login({ onLogin }: Props) {
+  const { t } = useLocale();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const FOOD_FEATURES = [
+    { icon: '🥦', label: t.login_feature_inventory },
+    { icon: '🍽️', label: t.login_feature_mealplan },
+    { icon: '🛒', label: t.login_feature_shopping },
+    { icon: '🤖', label: t.login_feature_chat },
+  ];
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -47,12 +50,12 @@ export function Login({ onLogin }: Props) {
       });
       const data = await res.json() as { token?: string; user?: AuthUser; error?: string };
       if (!res.ok || !data.token || !data.user) {
-        setError(data.error ?? 'Login failed');
+        setError(data.error ?? t.login_error_default);
         return;
       }
       onLogin(data.token, data.user);
     } catch {
-      setError('Could not reach server. Check your connection.');
+      setError(t.login_error_network);
     } finally {
       setLoading(false);
     }
@@ -90,11 +93,12 @@ export function Login({ onLogin }: Props) {
         {/* Hero copy */}
         <div className="relative z-10 max-w-lg">
           <h2 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
-            Your kitchen,<br />
-            <span className="text-emerald-400">intelligently</span> managed.
+            {t.login_hero_heading_1}<br />
+            <span className="text-emerald-400">{t.login_hero_heading_2}</span>{' '}
+            {t.login_hero_heading_3}
           </h2>
           <p className="text-white/70 text-lg leading-relaxed mb-10">
-            Track inventory, plan meals, manage shopping lists — all powered by an AI assistant that knows your kitchen.
+            {t.login_hero_description}
           </p>
 
           {/* Feature pills */}
@@ -115,7 +119,7 @@ export function Login({ onLogin }: Props) {
         <div className="relative z-10">
           <div className="flex items-center gap-3">
             <div className="h-px flex-1 bg-white/20" />
-            <span className="text-white/40 text-xs">Powered by Grocy + Hermes AI</span>
+            <span className="text-white/40 text-xs">{t.login_powered_by}</span>
             <div className="h-px flex-1 bg-white/20" />
           </div>
         </div>
@@ -132,20 +136,25 @@ export function Login({ onLogin }: Props) {
           />
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 sm:p-10">
+        {/* Language switcher — top right */}
+        <div className="relative z-10 flex justify-end p-4">
+          <LanguageSwitcher />
+        </div>
+
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 sm:p-10 pt-0">
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-10">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-900 shadow-xl mb-4">
               <NeuroKitchenLogo className="w-10 h-10" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900">NeuroKitchen</h1>
-            <p className="text-sm text-gray-500 mt-1">Intelligent kitchen management</p>
+            <p className="text-sm text-gray-500 mt-1">{t.login_mobile_tagline}</p>
           </div>
 
-          {/* Desktop heading inside form area */}
+          {/* Desktop heading */}
           <div className="hidden lg:block text-center mb-8 w-full max-w-sm">
-            <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Welcome back</h2>
-            <p className="text-sm text-gray-500 mt-1.5">Sign in to your NeuroKitchen account</p>
+            <h2 className="text-2xl font-bold text-gray-900 tracking-tight">{t.login_welcome}</h2>
+            <p className="text-sm text-gray-500 mt-1.5">{t.login_subtitle}</p>
           </div>
 
           {/* Form card */}
@@ -154,14 +163,14 @@ export function Login({ onLogin }: Props) {
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Username
+                    {t.login_username_label}
                   </label>
                   <input
                     type="text"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
                     className="w-full px-4 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-gray-400 transition-all duration-150"
-                    placeholder="admin"
+                    placeholder={t.login_username_placeholder}
                     autoComplete="username"
                     autoFocus
                     required
@@ -170,7 +179,7 @@ export function Login({ onLogin }: Props) {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Password
+                    {t.login_password_label}
                   </label>
                   <div className="relative">
                     <input
@@ -210,20 +219,20 @@ export function Login({ onLogin }: Props) {
                   ) : (
                     <LogIn className="w-4 h-4" />
                   )}
-                  {loading ? 'Signing in…' : 'Sign in'}
+                  {loading ? t.login_signing_in : t.login_sign_in}
                 </button>
               </form>
             </div>
 
             <p className="text-center text-xs text-gray-400 mt-5 leading-relaxed">
-              Use your NeuroKitchen username and password
+              {t.login_help}
             </p>
           </div>
         </div>
 
         {/* Footer */}
         <div className="relative z-10 pb-6 text-center">
-          <p className="text-xs text-gray-300">NeuroKitchen &mdash; Intelligent household management</p>
+          <p className="text-xs text-gray-300">{t.login_footer}</p>
         </div>
       </div>
     </div>

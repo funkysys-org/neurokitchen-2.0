@@ -8,21 +8,15 @@ import { Chat } from './sections/Chat';
 import { Settings } from './sections/Settings';
 import { Login, AuthUser } from './sections/Login';
 import { setAuthToken } from './api/client';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { useLocale } from './i18n';
 import { ShoppingCart, Package, BookOpen, CalendarDays, MessageSquare, Settings as SettingsIcon, Menu, LogOut, User } from 'lucide-react';
-
-const SECTION_META: Record<Section, { title: string; icon: React.ComponentType<{ className?: string }> }> = {
-  shopping: { title: 'Shopping Lists', icon: ShoppingCart },
-  inventory: { title: 'Inventory', icon: Package },
-  recipes: { title: 'Recipes', icon: BookOpen },
-  mealplan: { title: 'Meal Plan', icon: CalendarDays },
-  chat: { title: 'AI Assistant', icon: MessageSquare },
-  settings: { title: 'Settings', icon: SettingsIcon },
-};
 
 const TOKEN_KEY = 'grocy_token';
 const USER_KEY = 'grocy_user';
 
 function App() {
+  const { t } = useLocale();
   const [section, setSection] = useState<Section>('shopping');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -51,6 +45,15 @@ function App() {
   if (!token || !user) {
     return <Login onLogin={handleLogin} />;
   }
+
+  const SECTION_META: Record<Section, { title: string; icon: React.ComponentType<{ className?: string }> }> = {
+    shopping: { title: t.nav_shopping, icon: ShoppingCart },
+    inventory: { title: t.nav_inventory, icon: Package },
+    recipes: { title: t.nav_recipes, icon: BookOpen },
+    mealplan: { title: t.nav_mealplan, icon: CalendarDays },
+    chat: { title: t.nav_chat, icon: MessageSquare },
+    settings: { title: t.nav_settings, icon: SettingsIcon },
+  };
 
   const meta = SECTION_META[section];
   const Icon = meta.icon;
@@ -104,15 +107,16 @@ function App() {
             <h1 className="font-semibold text-gray-800">{meta.title}</h1>
           </div>
 
-          {/* User info + logout */}
+          {/* Language switcher + user info + logout */}
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-50 border border-surface-200">
               <User className="w-3.5 h-3.5 text-gray-400" />
               <span className="text-sm text-gray-600 font-medium">{displayName}</span>
             </div>
             <button
               onClick={handleLogout}
-              title="Sign out"
+              title={t.login_sign_out}
               className="p-2 rounded-lg hover:bg-surface-100 text-gray-400 hover:text-gray-600 transition-colors"
             >
               <LogOut className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { useLocale } from '../i18n';
 
 interface ErrorMessageProps {
   message: string;
@@ -6,6 +7,7 @@ interface ErrorMessageProps {
 }
 
 export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
+  const { t } = useLocale();
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4 text-center animate-fade-in">
       <div className="w-12 h-12 rounded-2xl bg-danger-50 flex items-center justify-center mb-3">
@@ -15,7 +17,7 @@ export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
       {onRetry && (
         <button onClick={onRetry} className="btn-secondary text-xs">
           <RefreshCw className="w-3.5 h-3.5" />
-          Retry
+          {t.retry}
         </button>
       )}
     </div>

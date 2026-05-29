@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Trash2, MessageSquare, Bot, User, Loader2, Plus, X, ChevronDown } from 'lucide-react';
 import { chatGetSessions, chatCreateSession, chatGetMessages, chatDeleteSession, authHeaders, ChatMessage, ChatSession } from '../api/client';
+import { useLocale } from '../i18n';
 
 function renderMarkdown(text: string): string {
   return text
@@ -23,6 +24,7 @@ function renderMarkdown(text: string): string {
 }
 
 export function Chat() {
+  const { t } = useLocale();
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -184,7 +186,7 @@ export function Chat() {
         id: Date.now() + 1,
         session_id: session!.id,
         role: 'assistant',
-        content: 'Sorry, I could not reach the Hermes agent. Please check that the service is running.',
+        content: t.chat_error,
         created_at: new Date().toISOString(),
       }]);
     } finally {
@@ -202,8 +204,8 @@ export function Chat() {
   };
 
   const sessionLabel = activeSession
-    ? (activeSession.message_count > 0 ? `${activeSession.message_count} messages` : 'New chat')
-    : 'New chat';
+    ? (activeSession.message_count > 0 ? t.chat_session_messages(activeSession.message_count) : t.chat_new_session)
+    : t.chat_new_session;
 
   return (
     <div className="flex h-[calc(100vh-8rem)] gap-4 animate-fade-in">
@@ -211,7 +213,7 @@ export function Chat() {
       <div className="hidden md:flex w-52 flex-shrink-0 flex-col gap-2">
         <button onClick={createNewSession} className="btn-primary w-full justify-center">
           <Plus className="w-4 h-4" />
-          New Chat
+          {t.chat_new_chat}
         </button>
         <div className="flex-1 overflow-y-auto space-y-1">
           {loading ? (
@@ -219,7 +221,7 @@ export function Chat() {
               <div key={i} className="h-12 bg-surface-100 rounded-lg animate-pulse" />
             ))
           ) : sessions.length === 0 ? (
-            <p className="text-xs text-gray-400 text-center py-4">No conversations yet</p>
+            <p className="text-xs text-gray-400 text-center py-4">{t.chat_no_conversations}</p>
           ) : (
             sessions.map(session => (
               <button
@@ -235,7 +237,7 @@ export function Chat() {
                   <div className="flex items-center gap-2 min-w-0">
                     <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" />
                     <span className="text-xs font-medium truncate">
-                      {session.message_count > 0 ? `${session.message_count} messages` : 'New chat'}
+                      {session.message_count > 0 ? t.chat_session_messages(session.message_count) : t.chat_new_session}
                     </span>
                   </div>
                   <button
@@ -280,16 +282,12 @@ export function Chat() {
               <div className="w-14 h-14 rounded-2xl bg-primary-50 flex items-center justify-center mb-4">
                 <Bot className="w-7 h-7 text-primary-500" />
               </div>
-              <h3 className="font-semibold text-gray-700 mb-1">Hermes AI Assistant</h3>
+              <h3 className="font-semibold text-gray-700 mb-1">{t.chat_empty_title}</h3>
               <p className="text-sm text-gray-400 max-w-xs leading-relaxed">
-                Ask me anything about your groceries, recipes, meal plans, or what to cook tonight.
+                {t.chat_empty_description}
               </p>
               <div className="mt-6 grid grid-cols-1 gap-2 w-full max-w-sm">
-                {[
-                  "What's expiring soon in my inventory?",
-                  "Suggest a recipe for dinner with what I have",
-                  "Plan meals for this week",
-                ].map(suggestion => (
+                {[t.chat_suggestion_1, t.chat_suggestion_2, t.chat_suggestion_3].map(suggestion => (
                   <button
                     key={suggestion}
                     onClick={() => { setInput(suggestion); inputRef.current?.focus(); }}
@@ -348,7 +346,7 @@ export function Chat() {
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask Hermes anything..."
+              placeholder={t.chat_placeholder}
               rows={1}
               className="input flex-1 resize-none min-h-[42px] max-h-32 overflow-y-auto leading-relaxed py-2.5 text-base md:text-sm"
               style={{ height: 'auto' }}
@@ -371,7 +369,7 @@ export function Chat() {
               )}
             </button>
           </div>
-          <p className="hidden md:block text-xs text-gray-400 mt-2">Press Enter to send, Shift+Enter for new line</p>
+          <p className="hidden md:block text-xs text-gray-400 mt-2">{t.chat_hint}</p>
         </div>
       </div>
 
@@ -384,7 +382,7 @@ export function Chat() {
           />
           <div className="fixed inset-x-0 bottom-0 z-50 md:hidden bg-white rounded-t-2xl shadow-2xl max-h-[70vh] flex flex-col animate-slide-up">
             <div className="flex items-center justify-between px-4 py-3 border-b border-surface-100">
-              <span className="font-semibold text-gray-800 text-sm">Conversations</span>
+              <span className="font-semibold text-gray-800 text-sm">{t.chat_conversations}</span>
               <button
                 onClick={() => setMobileDrawerOpen(false)}
                 className="p-1.5 rounded-lg hover:bg-surface-100 text-gray-400 transition-colors"
@@ -398,7 +396,7 @@ export function Chat() {
                   <div key={i} className="h-14 bg-surface-100 rounded-xl animate-pulse" />
                 ))
               ) : sessions.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-6">No conversations yet</p>
+                <p className="text-sm text-gray-400 text-center py-6">{t.chat_no_conversations}</p>
               ) : (
                 sessions.map(session => (
                   <div
@@ -416,7 +414,7 @@ export function Chat() {
                       <div className="flex items-center gap-2">
                         <MessageSquare className={`w-3.5 h-3.5 flex-shrink-0 ${activeSession?.id === session.id ? 'text-primary-500' : 'text-gray-400'}`} />
                         <span className={`text-sm font-medium truncate ${activeSession?.id === session.id ? 'text-primary-700' : 'text-gray-700'}`}>
-                          {session.message_count > 0 ? `${session.message_count} messages` : 'New chat'}
+                          {session.message_count > 0 ? t.chat_session_messages(session.message_count) : t.chat_new_session}
                         </span>
                       </div>
                       {session.last_message_at && (

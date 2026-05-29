@@ -1,4 +1,5 @@
 import { ShoppingCart, Package, BookOpen, CalendarDays, MessageSquare, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLocale } from '../i18n';
 
 function NeuroKitchenLogo({ className = '' }: { className?: string }) {
   return (
@@ -17,14 +18,6 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { id: 'shopping', label: 'Shopping Lists', icon: ShoppingCart },
-  { id: 'inventory', label: 'Inventory', icon: Package },
-  { id: 'recipes', label: 'Recipes', icon: BookOpen },
-  { id: 'mealplan', label: 'Meal Plan', icon: CalendarDays },
-  { id: 'chat', label: 'AI Assistant', icon: MessageSquare },
-];
-
 interface SidebarProps {
   active: Section;
   onSelect: (s: Section) => void;
@@ -33,6 +26,16 @@ interface SidebarProps {
 }
 
 export function Sidebar({ active, onSelect, collapsed, onToggle }: SidebarProps) {
+  const { t } = useLocale();
+
+  const NAV_ITEMS: NavItem[] = [
+    { id: 'shopping', label: t.nav_shopping, icon: ShoppingCart },
+    { id: 'inventory', label: t.nav_inventory, icon: Package },
+    { id: 'recipes', label: t.nav_recipes, icon: BookOpen },
+    { id: 'mealplan', label: t.nav_mealplan, icon: CalendarDays },
+    { id: 'chat', label: t.nav_chat, icon: MessageSquare },
+  ];
+
   return (
     <aside
       className={`flex flex-col h-full bg-sidebar-bg border-r border-sidebar-border transition-all duration-300 ${
@@ -89,18 +92,18 @@ export function Sidebar({ active, onSelect, collapsed, onToggle }: SidebarProps)
       <div className={`p-2 border-t border-sidebar-border flex ${collapsed ? 'justify-center flex-col items-center gap-2' : 'items-center justify-between'}`}>
         <button
           onClick={() => onSelect('settings')}
-          title="Settings"
+          title={t.nav_settings}
           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-colors duration-150 ${
             active === 'settings' ? 'bg-sidebar-active text-sidebar-text-active' : ''
           } ${collapsed ? 'w-full justify-center' : 'flex-1'}`}
         >
           <Settings className="w-4 h-4 flex-shrink-0" />
-          {!collapsed && <span className="font-medium">Settings</span>}
+          {!collapsed && <span className="font-medium">{t.nav_settings}</span>}
         </button>
 
         <button
           onClick={onToggle}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? t.nav_expand : t.nav_collapse}
           className="p-2 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-colors duration-150"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}

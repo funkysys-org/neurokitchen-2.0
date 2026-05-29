@@ -5,6 +5,7 @@ import { GrocyStockEntry } from '../api/types';
 import { SkeletonRow } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { useLocale } from '../i18n';
 
 type SortKey = 'name' | 'amount' | 'best_before_date';
 
@@ -15,6 +16,7 @@ function daysUntil(dateStr?: string): number | null {
 }
 
 export function Inventory() {
+  const { t } = useLocale();
   const [stock, setStock] = useState<GrocyStockEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function Inventory() {
       const data = await grocyGet<GrocyStockEntry[]>('stock');
       setStock(data);
     } catch {
-      setError('Could not load inventory. Check your Grocy connection.');
+      setError(t.inventory_error);
     } finally {
       setLoading(false);
     }
@@ -97,7 +99,7 @@ export function Inventory() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search products..."
+          placeholder={t.inventory_search_placeholder}
           className="input pl-9"
         />
       </div>
@@ -106,7 +108,7 @@ export function Inventory() {
       <div className="flex gap-3 flex-wrap">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-surface-200 rounded-lg text-sm">
           <span className="font-semibold text-gray-700">{stock.length}</span>
-          <span className="text-gray-400">products</span>
+          <span className="text-gray-400">{t.inventory_products}</span>
         </div>
         {stock.filter(s => (s.product?.min_stock_amount ?? 0) > 0 && s.amount < (s.product?.min_stock_amount ?? 0)).length > 0 && (
           <div className="flex items-center gap-2 px-3 py-1.5 bg-warning-50 border border-warning-100 rounded-lg text-sm">
@@ -114,7 +116,7 @@ export function Inventory() {
             <span className="font-semibold text-warning-700">
               {stock.filter(s => (s.product?.min_stock_amount ?? 0) > 0 && s.amount < (s.product?.min_stock_amount ?? 0)).length}
             </span>
-            <span className="text-warning-600">below minimum</span>
+            <span className="text-warning-600">{t.inventory_below_min}</span>
           </div>
         )}
         {stock.filter(s => { const d = daysUntil(s.best_before_date); return d !== null && d <= 7; }).length > 0 && (
@@ -123,7 +125,7 @@ export function Inventory() {
             <span className="font-semibold text-danger-700">
               {stock.filter(s => { const d = daysUntil(s.best_before_date); return d !== null && d <= 7; }).length}
             </span>
-            <span className="text-danger-600">expiring soon</span>
+            <span className="text-danger-600">{t.inventory_expiring_soon}</span>
           </div>
         )}
       </div>
@@ -140,7 +142,7 @@ export function Inventory() {
                 : 'bg-white border-surface-200 text-gray-500'
             }`}
           >
-            {key === 'name' ? 'Name' : key === 'amount' ? 'Stock' : 'Expiry'}
+            {key === 'name' ? t.inventory_sort_name : key === 'amount' ? t.inventory_sort_stock : t.inventory_sort_expiry}
             {sortKey === key && <span className="ml-1">{sortAsc ? '↑' : '↓'}</span>}
           </button>
         ))}
@@ -149,7 +151,7 @@ export function Inventory() {
       {/* Desktop Table / Mobile Cards */}
       <div className="card overflow-hidden">
         {filtered.length === 0 ? (
-          <EmptyState icon={Package} title="No products found" description="Your inventory is empty or no products match your search." />
+          <EmptyState icon={Package} title={t.inventory_empty_title} description={t.inventory_empty_description} />
         ) : (
           <>
             {/* Desktop table */}
@@ -159,17 +161,17 @@ export function Inventory() {
                   <tr className="border-b border-surface-100 bg-surface-50">
                     <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                       <button onClick={() => handleSort('name')} className="hover:text-gray-600 transition-colors">
-                        Product <SortIcon col="name" />
+                        {t.inventory_col_product} <SortIcon col="name" />
                       </button>
                     </th>
                     <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                       <button onClick={() => handleSort('amount')} className="hover:text-gray-600 transition-colors">
-                        In Stock <SortIcon col="amount" />
+                        {t.inventory_col_in_stock} <SortIcon col="amount" />
                       </button>
                     </th>
                     <th className="text-right px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                       <button onClick={() => handleSort('best_before_date')} className="hover:text-gray-600 transition-colors">
-                        Best Before <SortIcon col="best_before_date" />
+                        {t.inventory_col_best_before} <SortIcon col="best_before_date" />
                       </button>
                     </th>
                     <th className="px-4 py-3" />
@@ -186,9 +188,9 @@ export function Inventory() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-gray-700">{entry.product?.name ?? `Product #${entry.product_id}`}</span>
-                            {belowMin && <span className="badge-warning">Low Stock</span>}
-                            {expired && <span className="badge-danger">Expired</span>}
-                            {!expired && expiringSoon && <span className="badge-warning">Expiring</span>}
+                            {belowMin && <span className="badge-warning">{t.inventory_badge_low}</span>}
+                            {expired && <span className="badge-danger">{t.inventory_badge_expired}</span>}
+                            {!expired && expiringSoon && <span className="badge-warning">{t.inventory_badge_expiring}</span>}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -204,7 +206,7 @@ export function Inventory() {
                             <span className="text-gray-300">—</span>
                           ) : (
                             <span className={expired ? 'text-danger-600' : expiringSoon ? 'text-warning-600' : 'text-gray-500'}>
-                              {expired ? `${Math.abs(days)}d ago` : days === 0 ? 'Today' : `${days}d`}
+                              {expired ? t.inventory_date_expired(Math.abs(days)) : days === 0 ? t.inventory_date_today : t.inventory_date_expires(days)}
                             </span>
                           )}
                         </td>
@@ -245,9 +247,9 @@ export function Inventory() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-gray-700 text-sm">{entry.product?.name ?? `Product #${entry.product_id}`}</span>
-                        {belowMin && <span className="badge-warning">Low</span>}
-                        {expired && <span className="badge-danger">Expired</span>}
-                        {!expired && expiringSoon && <span className="badge-warning">Expiring</span>}
+                        {belowMin && <span className="badge-warning">{t.inventory_badge_low_mobile}</span>}
+                        {expired && <span className="badge-danger">{t.inventory_badge_expired}</span>}
+                        {!expired && expiringSoon && <span className="badge-warning">{t.inventory_badge_expiring}</span>}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5">
                         <span className={`text-sm ${belowMin ? 'text-warning-600' : 'text-gray-500'}`}>
@@ -256,7 +258,7 @@ export function Inventory() {
                         </span>
                         {days !== null && (
                           <span className={`text-xs ${expired ? 'text-danger-600' : expiringSoon ? 'text-warning-600' : 'text-gray-400'}`}>
-                            {expired ? `Expired ${Math.abs(days)}d ago` : days === 0 ? 'Expires today' : `Exp. ${days}d`}
+                            {expired ? t.inventory_date_expired(Math.abs(days)) : days === 0 ? t.inventory_date_today : t.inventory_date_expires(days)}
                           </span>
                         )}
                       </div>
@@ -289,8 +291,8 @@ export function Inventory() {
       {actionProductId !== null && actionType && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => { setActionProductId(null); setActionType(null); }}>
           <div className="card p-6 w-full max-w-sm animate-fade-in" onClick={e => e.stopPropagation()}>
-            <h3 className="font-semibold text-gray-800 mb-1 capitalize">
-              {actionType} Stock
+            <h3 className="font-semibold text-gray-800 mb-1">
+              {actionType === 'add' ? t.inventory_modal_add : t.inventory_modal_consume}
             </h3>
             <p className="text-sm text-gray-500 mb-4">
               {stock.find(s => s.product_id === actionProductId)?.product?.name}
@@ -305,9 +307,9 @@ export function Inventory() {
               autoFocus
             />
             <div className="flex gap-2 justify-end">
-              <button onClick={() => { setActionProductId(null); setActionType(null); }} className="btn-secondary">Cancel</button>
+              <button onClick={() => { setActionProductId(null); setActionType(null); }} className="btn-secondary">{t.inventory_btn_cancel}</button>
               <button onClick={handleAction} className={actionType === 'add' ? 'btn-primary' : 'btn-danger'}>
-                {actionType === 'add' ? 'Add' : 'Consume'}
+                {actionType === 'add' ? t.inventory_btn_add : t.inventory_btn_consume}
               </button>
             </div>
           </div>
