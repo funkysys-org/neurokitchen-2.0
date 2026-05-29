@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Trash2, MessageSquare, Bot, User, Loader2, Plus } from 'lucide-react';
-import { chatGetSessions, chatCreateSession, chatGetMessages, chatDeleteSession, ChatMessage, ChatSession } from '../api/client';
+import { chatGetSessions, chatCreateSession, chatGetMessages, chatDeleteSession, authHeaders, ChatMessage, ChatSession } from '../api/client';
 
 function renderMarkdown(text: string): string {
   return text
@@ -126,7 +126,7 @@ export function Chat() {
     try {
       const response = await fetch(`/api/chat/sessions/${session.id}/messages`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ message: userMessage }),
       });
 

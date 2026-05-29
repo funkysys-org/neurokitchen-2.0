@@ -6,7 +6,7 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
-function authHeaders(): Record<string, string> {
+export function authHeaders(): Record<string, string> {
   return authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
 }
 
