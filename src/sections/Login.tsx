@@ -21,6 +21,13 @@ export interface AuthUser {
   last_name?: string;
 }
 
+const FOOD_FEATURES = [
+  { icon: '🥦', label: 'Smart Inventory' },
+  { icon: '🍽️', label: 'Meal Planning' },
+  { icon: '🛒', label: 'Shopping Lists' },
+  { icon: '🤖', label: 'AI Assistant' },
+];
+
 export function Login({ onLogin }: Props) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -52,85 +59,172 @@ export function Login({ onLogin }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-surface-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        {/* Logo / Brand */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-black shadow-lg mb-4">
-            <NeuroKitchenLogo className="w-12 h-12" />
+    <div className="min-h-screen flex">
+      {/* Left panel — hero */}
+      <div
+        className="hidden lg:flex lg:w-1/2 xl:w-3/5 relative flex-col justify-between p-12 overflow-hidden"
+        style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e3a2f 50%, #14532d 100%)',
+        }}
+      >
+        {/* Background photo */}
+        <img
+          src="https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=1920&q=80"
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover opacity-25"
+        />
+        {/* Gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-br from-black/60 via-black/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+
+        {/* Brand */}
+        <div className="relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center">
+              <NeuroKitchenLogo className="w-7 h-7" />
+            </div>
+            <span className="text-white font-semibold text-lg tracking-wide">NeuroKitchen</span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Grocy</h1>
-          <p className="text-sm text-gray-500 mt-1">Sign in with your Grocy account</p>
         </div>
 
-        {/* Card */}
-        <div className="card p-8 shadow-md">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Username
-              </label>
-              <input
-                type="text"
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                className="input"
-                placeholder="admin"
-                autoComplete="username"
-                autoFocus
-                required
-              />
-            </div>
+        {/* Hero copy */}
+        <div className="relative z-10 max-w-lg">
+          <h2 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
+            Your kitchen,<br />
+            <span className="text-emerald-400">intelligently</span> managed.
+          </h2>
+          <p className="text-white/70 text-lg leading-relaxed mb-10">
+            Track inventory, plan meals, manage shopping lists — all powered by an AI assistant that knows your kitchen.
+          </p>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="input pr-10"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  required
-                />
+          {/* Feature pills */}
+          <div className="flex flex-wrap gap-3">
+            {FOOD_FEATURES.map(f => (
+              <div
+                key={f.label}
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-white text-sm font-medium"
+              >
+                <span>{f.icon}</span>
+                {f.label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom credit */}
+        <div className="relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-white/20" />
+            <span className="text-white/40 text-xs">Powered by Grocy + Hermes AI</span>
+            <div className="h-px flex-1 bg-white/20" />
+          </div>
+        </div>
+      </div>
+
+      {/* Right panel — form */}
+      <div className="flex-1 flex flex-col min-h-screen bg-white relative">
+        {/* Mobile background */}
+        <div className="lg:hidden absolute inset-0 overflow-hidden">
+          <img
+            src="https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=800&q=80"
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover opacity-10"
+          />
+        </div>
+
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 sm:p-10">
+          {/* Mobile brand */}
+          <div className="lg:hidden text-center mb-10">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-900 shadow-xl mb-4">
+              <NeuroKitchenLogo className="w-10 h-10" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900">NeuroKitchen</h1>
+            <p className="text-sm text-gray-500 mt-1">Intelligent kitchen management</p>
+          </div>
+
+          {/* Desktop heading inside form area */}
+          <div className="hidden lg:block text-center mb-8 w-full max-w-sm">
+            <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Welcome back</h2>
+            <p className="text-sm text-gray-500 mt-1.5">Sign in to your NeuroKitchen account</p>
+          </div>
+
+          {/* Form card */}
+          <div className="w-full max-w-sm">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-xl p-8">
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Username
+                  </label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={e => setUsername(e.target.value)}
+                    className="w-full px-4 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-gray-400 transition-all duration-150"
+                    placeholder="admin"
+                    autoComplete="username"
+                    autoFocus
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="w-full px-4 py-3 pr-11 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-gray-400 transition-all duration-150"
+                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(v => !v)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 animate-fade-in flex items-start gap-2">
+                    <span className="mt-0.5 flex-shrink-0">⚠</span>
+                    {error}
+                  </div>
+                )}
+
                 <button
-                  type="button"
-                  onClick={() => setShowPassword(v => !v)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-                  tabIndex={-1}
+                  type="submit"
+                  disabled={loading || !username || !password}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all duration-150 shadow-sm hover:shadow-md"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {loading ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <LogIn className="w-4 h-4" />
+                  )}
+                  {loading ? 'Signing in…' : 'Sign in'}
                 </button>
-              </div>
+              </form>
             </div>
 
-            {error && (
-              <div className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-3 text-sm text-danger-700 animate-fade-in">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || !username || !password}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-sm transition-colors shadow-sm"
-            >
-              {loading ? (
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <LogIn className="w-4 h-4" />
-              )}
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+            <p className="text-center text-xs text-gray-400 mt-5 leading-relaxed">
+              Use your NeuroKitchen username and password
+            </p>
+          </div>
         </div>
 
-        <p className="text-center text-xs text-gray-400 mt-6">
-          Use your Grocy username and password
-        </p>
+        {/* Footer */}
+        <div className="relative z-10 pb-6 text-center">
+          <p className="text-xs text-gray-300">NeuroKitchen &mdash; Intelligent household management</p>
+        </div>
       </div>
     </div>
   );
