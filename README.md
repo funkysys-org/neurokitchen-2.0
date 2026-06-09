@@ -1,4 +1,4 @@
-# Grocy Frontend
+# Neurokitchen 2.0
 
 A minimalist, production-ready web interface for [Grocy](https://grocy.info) — the open-source household management system. Pairs with a [Hermes](https://huggingface.co/NousResearch) AI assistant for natural-language interaction with your kitchen data.
 
