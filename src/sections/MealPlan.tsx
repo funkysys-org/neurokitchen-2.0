@@ -80,12 +80,6 @@ export function MealPlan() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Map English canonical key → current locale's display label
-  const mealTypeDisplay = (key: string): string => {
-    const idx = ENGLISH_MEAL_TYPES.indexOf(key);
-    return idx >= 0 ? MEAL_TYPES[idx] : key;
-  };
-
   const getItemsForSlot = (date: string, mealTypeKey: string): GrocyMealPlanItem[] =>
     mealPlan.filter(item => normalizeDay(item.day) === date && getMealTypeKey(item.note) === mealTypeKey);
 
@@ -257,10 +251,6 @@ export function MealPlan() {
       ) : (
         <div className="md:hidden space-y-2">
           {weekDates.map((date, i) => {
-            const dayItems = [
-              ...ENGLISH_MEAL_TYPES.flatMap((key, idx) => getItemsForSlot(date, key).map(item => ({ item, type: MEAL_TYPES[idx] }))),
-              ...getUnclassifiedItems(date).map(item => ({ item, type: t.mealplan_other })),
-            ];
             const isToday = date === new Date().toISOString().split('T')[0];
             return (
               <div key={date} className={`card overflow-hidden ${isToday ? 'ring-1 ring-primary-300' : ''}`}>

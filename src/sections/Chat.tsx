@@ -2,26 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Trash2, MessageSquare, Bot, User, Loader2, Plus, X, ChevronDown } from 'lucide-react';
 import { chatGetSessions, chatCreateSession, chatGetMessages, chatDeleteSession, authHeaders, ChatMessage, ChatSession } from '../api/client';
 import { useLocale } from '../i18n';
+import { renderMarkdown } from '../lib/markdown';
 
-function renderMarkdown(text: string): string {
-  return text
-    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
-    .replace(/^- (.+)$/gm, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
-    .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
-    .replace(/\n\n/g, '</p><p>')
-    .replace(/^(?!<[hbulocpb])(.+)$/gm, (match) => {
-      if (match.startsWith('<')) return match;
-      return match;
-    });
-}
 
 export function Chat() {
   const { t } = useLocale();

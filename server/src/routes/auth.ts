@@ -5,7 +5,13 @@ import db from '../db';
 
 const router = Router();
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'grocy-frontend-secret-change-me';
+// The signing secret is validated by app.ts's assertJwtSecret() at
+// boot — no silent fallback here (fail-loud doctrine).
+export const JWT_SECRET = process.env.JWT_SECRET || '';
+
+// Pre-computed decoy hash: the not-found path pays the SAME bcrypt cost
+// as the wrong-password path (username enumeration by timing, m1).
+const TIMING_DECOY_HASH = "$2b$10$xav3Uxxey/5QGExSIAiPGeQKUjnKNsh/QogFmHKQWoKZI8Kpnvrp2";
 const JWT_EXPIRY = '7d';
 
 interface UserRow {
@@ -16,7 +22,8 @@ interface UserRow {
 }
 
 router.post('/login', async (req: Request, res: Response) => {
-  const { username, password } = req.body as { username?: string; password?: string };
+  const body = (req.body || {}) as { username?: string; password?: string };
+  const { username, password } = body;
 
   if (!username || !password) {
     res.status(400).json({ error: 'Username and password are required' });
@@ -29,6 +36,8 @@ router.post('/login', async (req: Request, res: Response) => {
       .get(username) as UserRow | undefined;
 
     if (!user) {
+      // same bcrypt cost as the failure path — no timing oracle
+      await bcrypt.compare(password, TIMING_DECOY_HASH);
       res.status(401).json({ error: 'Invalid username or password' });
       return;
     }

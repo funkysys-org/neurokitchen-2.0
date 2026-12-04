@@ -211,66 +211,31 @@ Never commit `.env` to version control. The `.gitignore` and `.dockerignore` bot
 
 Login credentials are stored locally in the SQLite database (`/app/data/app.db` inside the container). There is no sign-up flow — users are added manually via the SQLite CLI.
 
-### Adding a user
+### Creating the first user
 
-**1. Start the container** (if not already running):
-
-```bash
-docker compose up -d --build
-```
-
-**2. Open a shell inside the container:**
+The image ships a bootstrap CLI (it uses the app's own database and
+bcrypt — no sqlite3 needed):
 
 ```bash
-docker exec -it grocy-frontend sh
+docker exec -it grocy-frontend node dist/scripts/add-user.js admin 'your-password' 'Admin'
 ```
 
-**3. Generate a bcrypt password hash** (Node.js is available inside the container):
+Rules: username 1-32 chars (letters, digits, `_`, `-`), password at
+least 8 characters. Duplicate usernames are refused.
 
-```sh
-node -e "require('bcryptjs').hash('yourpassword', 12).then(h => console.log(h))"
-```
+### Changing a password / deleting a user
 
-Copy the printed hash (it starts with `$2b$12$...`).
+Password reset and user deletion run through the same database the app
+owns — use sqlite3 from OUTSIDE the container against the mounted
+volume (the runtime image intentionally ships no sqlite3 binary), or
+the quickest supported path: delete and re-create the user.
 
-**4. Open the database:**
-
-```sh
-sqlite3 /app/data/app.db
-```
-
-**5. Insert the user:**
-
-```sql
-INSERT INTO users (username, password_hash, display_name)
-VALUES ('admin', '$2b$12$<paste-hash-here>', 'Admin');
-```
-
-**6. Verify and exit:**
-
-```sql
-SELECT id, username, display_name, created_at FROM users;
-.quit
-```
-
-### Changing a password
-
-```sh
-# Inside the container — generate new hash first
-node -e "require('bcryptjs').hash('newpassword', 12).then(h => console.log(h))"
-
-sqlite3 /app/data/app.db
-```
-
-```sql
-UPDATE users SET password_hash = '$2b$12$<new-hash>' WHERE username = 'admin';
-.quit
-```
-
-### Deleting a user
-
-```sql
-DELETE FROM users WHERE username = 'admin';
+```bash
+# from the HOST, with the volume's app.db (stop the app first for a
+# clean copy — WAL keeps -wal/-shm side files)
+docker compose stop
+sqlite3 /var/lib/docker/volumes/grocy-data/_data/app.db "UPDATE users SET password_hash='<new-bcrypt-hash>' WHERE username='admin';"
+docker compose start
 ```
 
 ---

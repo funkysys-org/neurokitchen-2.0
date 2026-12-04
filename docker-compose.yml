@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   grocy-frontend:
     build:
@@ -21,6 +19,20 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+    # hardening: the app writes only to /app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   grocy-data:

@@ -1,20 +1,28 @@
 import { Router, Request, Response } from 'express';
 import fetch from 'node-fetch';
 import db from '../db';
+import { historyWindow } from '../lib/history';
 
 const router = Router();
 
 const HERMES_BASE_URL = process.env.HERMES_BASE_URL || '';
 const HERMES_API_KEY = process.env.HERMES_API_KEY || '';
-const GROCY_BASE_URL = process.env.GROCY_BASE_URL || '';
 
-const SYSTEM_PROMPT = `You are Hermes, an intelligent household management assistant integrated with a Grocy instance at ${GROCY_BASE_URL}.
+// Built PER REQUEST: a module-level prompt froze "today's date" at
+// process start (live finding m8).
+function buildSystemPrompt(): string {
+  const grocyUrl = process.env.GROCY_BASE_URL || '';
+  return `You are Hermes, an intelligent household management assistant integrated with a Grocy instance at ${grocyUrl}.
 You help users manage their groceries, shopping lists, recipes, meal plans, and household inventory.
 You can answer questions about what's in stock, suggest recipes based on available ingredients, help plan meals, and assist with shopping.
 Be concise, friendly, and practical. When referring to specific products or quantities, be precise.
 Today's date is ${new Date().toISOString().split('T')[0]}.`;
+}
 
-// GET /api/chat/sessions - list all sessions
+const HISTORY_WINDOW = 50;
+
+// GET /api/chat/sessions - list all sessions (household-global BY DESIGN
+// — shared kitchen; see the project decisions doc)
 router.get('/sessions', (_req: Request, res: Response) => {
   const sessions = db.prepare(`
     SELECT s.id, s.created_at, s.updated_at,
@@ -37,54 +45,117 @@ router.post('/sessions', (_req: Request, res: Response) => {
 
 // GET /api/chat/sessions/:id/messages - get messages for a session
 router.get('/sessions/:id/messages', (req: Request, res: Response) => {
+  const sessionId = Number(req.params.id);
+  if (!Number.isInteger(sessionId)) {
+    res.status(404).json({ error: 'No such session' });
+    return;
+  }
+  const session = db.prepare(`SELECT id FROM chat_sessions WHERE id = ?`).get(sessionId);
+  if (!session) {
+    res.status(404).json({ error: 'No such session' });
+    return;
+  }
   const messages = db.prepare(`
     SELECT * FROM chat_messages
     WHERE session_id = ?
     ORDER BY created_at ASC
-  `).all(req.params.id);
+  `).all(sessionId);
   res.json(messages);
 });
 
 // DELETE /api/chat/sessions/:id - delete a session and all its messages
 router.delete('/sessions/:id', (req: Request, res: Response) => {
-  db.prepare(`DELETE FROM chat_sessions WHERE id = ?`).run(req.params.id);
+  const sessionId = Number(req.params.id);
+  if (!Number.isInteger(sessionId)) {
+    res.status(404).json({ error: 'No such session' });
+    return;
+  }
+  const session = db.prepare(`SELECT id FROM chat_sessions WHERE id = ?`).get(sessionId);
+  if (!session) {
+    res.status(404).json({ error: 'No such session' });
+    return;
+  }
+  db.prepare(`DELETE FROM chat_sessions WHERE id = ?`).run(sessionId);
   res.status(204).end();
 });
 
 // POST /api/chat/sessions/:id/messages - send a message and get a streamed response
 router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
-  const sessionId = parseInt(req.params.id, 10);
-  const { message } = req.body as { message: string };
-
-  if (!message?.trim()) {
-    res.status(400).json({ error: 'Message is required' });
-    return;
-  }
-
-  // Save user message
-  db.prepare(`
-    INSERT INTO chat_messages (session_id, role, content) VALUES (?, 'user', ?)
-  `).run(sessionId, message);
-
-  // Load full conversation history for context
-  const history = db.prepare(`
-    SELECT role, content FROM chat_messages
-    WHERE session_id = ?
-    ORDER BY created_at ASC
-  `).all(sessionId) as { role: string; content: string }[];
-
-  const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...history,
-  ];
-
-  // Set up SSE
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-
+  // Express 4 does not route async rejections — an unhandled one exits
+  // the process (crash-loop DoS). EVERYTHING below is inside the try.
   try {
+    const sessionId = Number(req.params.id);
+    if (!Number.isInteger(sessionId)) {
+      res.status(404).json({ error: 'No such session' });
+      return;
+    }
+    const session = db
+      .prepare(`SELECT id FROM chat_sessions WHERE id = ?`)
+      .get(sessionId);
+    if (!session) {
+      res.status(404).json({ error: 'No such session' });
+      return;
+    }
+
+    const body = (req.body || {}) as { message?: string };
+    const { message } = body;
+    if (!message?.trim()) {
+      res.status(400).json({ error: 'Message is required' });
+      return;
+    }
+
+    // Save user message
+    db.prepare(`
+      INSERT INTO chat_messages (session_id, role, content) VALUES (?, 'user', ?)
+    `).run(sessionId, message);
+
+    // Load the conversation WINDOW (last N) for context
+    const history = historyWindow(
+      db.prepare(`
+        SELECT role, content FROM chat_messages
+        WHERE session_id = ?
+        ORDER BY created_at ASC
+      `).all(sessionId) as { role: string; content: string }[],
+      HISTORY_WINDOW
+    );
+
+    const messages = [
+      { role: 'system', content: buildSystemPrompt() },
+      ...history,
+    ];
+
+    // Set up SSE
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    // keepalive: idle proxies must not cut long streams
+    const heartbeat = setInterval(() => {
+      res.write(': keepalive\n\n');
+    }, 15000);
+
+    let finished = false;
+    let fullContent = '';
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(heartbeat);
+      // persist the answer (even a partial one) — a dangling user turn
+      // with no reply is worse than a truncated assistant message
+      if (fullContent) {
+        db.prepare(`
+          INSERT INTO chat_messages (session_id, role, content)
+          VALUES (?, 'assistant', ?)
+        `).run(sessionId, fullContent);
+        db.prepare(`
+          UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?
+        `).run(sessionId);
+      }
+      res.write(`data: [DONE]\n\n`);
+      res.end();
+    };
+
     const hermesRes = await fetch(`${HERMES_BASE_URL}/v1/chat/completions`, {
       method: 'POST',
       headers: {
@@ -100,12 +171,11 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
 
     if (!hermesRes.ok) {
       const errText = await hermesRes.text();
-      res.write(`data: ${JSON.stringify({ error: `Hermes error: ${hermesRes.status} ${errText}` })}\n\n`);
-      res.end();
+      console.error(`[chat] Hermes error ${hermesRes.status}:`, errText.slice(0, 300));
+      res.write(`data: ${JSON.stringify({ error: `Hermes error: ${hermesRes.status}` })}\n\n`);
+      finish();
       return;
     }
-
-    let fullContent = '';
 
     hermesRes.body?.on('data', (chunk: Buffer) => {
       const lines = chunk.toString().split('\n').filter(l => l.trim());
@@ -113,7 +183,7 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
         if (line.startsWith('data: ')) {
           const data = line.slice(6);
           if (data === '[DONE]') {
-            res.write(`data: [DONE]\n\n`);
+            finish();
             return;
           }
           try {
@@ -131,27 +201,32 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
     });
 
     hermesRes.body?.on('end', () => {
-      if (fullContent) {
-        db.prepare(`
-          INSERT INTO chat_messages (session_id, role, content) VALUES (?, 'assistant', ?)
-        `).run(sessionId, fullContent);
-        db.prepare(`
-          UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?
-        `).run(sessionId);
-      }
-      res.write(`data: [DONE]\n\n`);
-      res.end();
+      finish();
     });
 
     hermesRes.body?.on('error', (err: Error) => {
       console.error('Hermes stream error:', err);
       res.write(`data: ${JSON.stringify({ error: 'Stream error' })}\n\n`);
-      res.end();
+      finish();
+    });
+
+    res.on('close', () => {
+      // client went away: stop the upstream fan-out, keep what arrived
+      if (!finished) {
+        clearInterval(heartbeat);
+        if (hermesRes.body) {
+          (hermesRes.body as any).destroy?.();
+        }
+      }
     });
   } catch (err) {
     console.error('Chat route error:', err);
-    res.write(`data: ${JSON.stringify({ error: 'Failed to reach Hermes agent' })}\n\n`);
-    res.end();
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to reach Hermes agent' });
+    } else {
+      res.write(`data: ${JSON.stringify({ error: 'Failed to reach Hermes agent' })}\n\n`);
+      res.end();
+    }
   }
 });
 
