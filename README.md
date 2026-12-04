@@ -240,6 +240,15 @@ docker compose start
 
 ---
 
+## Grocy proxy trust model
+
+`/api/grocy/*` is a FULL-TRUST pass-through: every authenticated user
+can reach ANY endpoint of the configured Grocy instance with the API
+key attached (not just the `/api` prefix — path traversal is not
+filtered, by design). The security boundary is the fleet's own JWT
+auth, not per-endpoint filtering. If you need per-surface restrictions,
+constrain the proxy in code.
+
 ## Hermes AI Integration
 
 The AI assistant uses the [Nous Research Hermes](https://huggingface.co/NousResearch) model via its OpenAI-compatible chat completions API. Requests are streamed over Server-Sent Events (SSE) for a real-time typing experience.
