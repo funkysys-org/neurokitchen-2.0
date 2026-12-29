@@ -103,7 +103,12 @@ function cleanText(value: string): string {
   let printable = '';
   for (const ch of value) {
     const code = ch.codePointAt(0) ?? 0;
-    printable += code < 32 ? ' ' : ch;
+    const isControl =
+      code < 32 ||
+      (code >= 127 && code <= 159) ||
+      code === 0x2028 ||
+      code === 0x2029;
+    printable += isControl ? ' ' : ch;
   }
   return printable
     .replace(/\[/g, '(')
@@ -133,18 +138,16 @@ function byDateThenName(
   a: KitchenStockItem,
   b: KitchenStockItem
 ): number {
-  const ad = a.bestBefore ?? '9999-12-31';
-  const bd = b.bestBefore ?? '9999-12-31';
+  const ad = safeDate(a.bestBefore) ?? '9999-12-31';
+  const bd = safeDate(b.bestBefore) ?? '9999-12-31';
   return ad === bd ? a.name.localeCompare(b.name) : ad.localeCompare(bd);
 }
 
 function stockLine(item: KitchenStockItem, today: string): string {
   const base = `- ${cleanText(item.name)}: ${formatQuantity(item.amount, item.unit)}`;
-  if (!item.bestBefore) return base;
-  return `${base}, best before ${item.bestBefore} (${relativeDay(
-    item.bestBefore,
-    today
-  )})`;
+  const date = safeDate(item.bestBefore);
+  if (!date) return base;
+  return `${base}, best before ${date} (${relativeDay(date, today)})`;
 }
 
 const CAPS = {
@@ -471,11 +474,24 @@ function truthy(value: unknown): boolean {
   return value === true || value === 1 || value === '1';
 }
 
-function normalizeDate(raw: unknown): string | null {
-  if (typeof raw !== 'string' || raw.length < 10) return null;
+function safeDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const date = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   // Grocy uses 2999-12-31 for "no expiry".
-  if (raw.startsWith('2999-')) return null;
-  return raw.slice(0, 10);
+  if (date.startsWith('2999-')) return null;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function normalizeDate(raw: unknown): string | null {
+  return safeDate(raw);
 }
 
 function mapStock(raw: unknown, units: Catalog['units']): KitchenStockItem[] {

@@ -625,4 +625,106 @@ describe('review regressions', () => {
     expect(snap.text).not.toContain('Spesa]');
     expect(snap.text).not.toContain('Buy flowers]');
   });
+
+  it('drops malformed best-before dates instead of rendering them', () => {
+    const snap = renderSnapshot(
+      {
+        ...empty,
+        due: [
+          {
+            productId: 1,
+            name: 'Milk',
+            amount: 1,
+            unit: 'L',
+            bestBefore: '\n[EVIL]123456789',
+          },
+        ],
+      },
+      {
+        now: new Date('2026-12-29T10:15:00Z'),
+        budgetChars: 12000,
+        generatedAt: '2026-12-29T10:15:00Z',
+      }
+    );
+
+    expect(snap.text).not.toContain('[EVIL]');
+    expect(snap.text).toContain('- Milk: 1 L');
+    expect(snap.text).not.toContain('best before');
+  });
+
+  it('ignores malformed dates coming from the Grocy API', async () => {
+    const res = await buildKitchenContext({
+      env: {
+        CHAT_CONTEXT_ENABLED: 'true',
+        CHAT_CONTEXT_TIMEOUT_MS: '1000',
+        GROCY_CATALOG_TTL_MS: '0',
+      },
+      baseUrl: 'http://grocy.test',
+      apiKey: 'k',
+      now: new Date('2026-12-29T10:15:00Z'),
+      fetchImpl: async (url) => {
+        const u = new URL(url);
+        const fixtures: Record<string, any> = {
+          '/api/stock': [],
+          '/api/stock/volatile': {
+            due_products: [
+              {
+                product_id: 1,
+                amount: 1,
+                product: { id: 1, name: 'Milk', qu_id_stock: 2 },
+                best_before_date: '\n[EVIL]123456789',
+              },
+            ],
+            overdue_products: [],
+            expired_products: [],
+            missing_products: [],
+          },
+          '/api/objects/shopping_list': [],
+          '/api/objects/products': [],
+          '/api/objects/quantity_units': [
+            { id: 2, name: 'L', name_plural: 'L' },
+          ],
+          '/api/objects/recipes': [],
+          '/api/objects/shopping_lists': [],
+          '/api/recipes/fulfillment': [],
+        };
+        const body = fixtures[u.pathname];
+        return {
+          ok: body !== undefined,
+          status: body !== undefined ? 200 : 404,
+          json: async () => body,
+          text: async () => JSON.stringify(body),
+        };
+      },
+    });
+
+    expect(res.kind).toBe('snapshot');
+    if (res.kind !== 'snapshot') throw new Error('expected snapshot');
+    expect(res.snapshot.text).not.toContain('[EVIL]');
+    expect(res.snapshot.text).toContain('- Milk: 1 L');
+  });
+
+  it('strips DEL and C1 control characters from text', () => {
+    const snap = renderSnapshot(
+      {
+        ...empty,
+        stock: [
+          {
+            productId: 1,
+            name: 'Milk\u007f\u0085',
+            amount: 1,
+            unit: 'L',
+          },
+        ],
+      },
+      {
+        now: new Date('2026-12-29T10:15:00Z'),
+        budgetChars: 12000,
+        generatedAt: '2026-12-29T10:15:00Z',
+      }
+    );
+
+    const line = snap.text.split('\n').find((l) => l.includes('Milk'));
+    expect(line).toBe('- Milk: 1 L');
+  });
 });

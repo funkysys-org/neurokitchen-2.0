@@ -190,7 +190,8 @@ Rules:
   (`[`→`(`, `]`→`)`) so data cannot forge the snapshot delimiters or
   inject extra prompt lines. The assistant answers in the user's language.
 - Dates are `YYYY-MM-DD`; relative hints (`1 day`, `overdue 2 days`) are
-  computed against `TODAY` server-side, not by the model.
+  computed against `TODAY` server-side, not by the model. Malformed or
+  non-ISO dates are dropped, never rendered.
 - Empty sections are omitted; if *all* sections are empty the block says
   `The kitchen currently has no stock, no shopping-list items and no
   recipe data.` — an explicit empty is still an answer, not a blank.
@@ -389,14 +390,15 @@ SQLite, **fake Grocy** and **fake Hermes** HTTP servers on localhost:
 - `.env.example` / README: `CHAT_CONTEXT_*` and `GROCY_CATALOG_TTL_MS`
   documented; README now states the read-only grounding and the
   remote-Hermes data-sharing implication.
-- Verification: `npm test` **39/39** (5 files), server `tsc` clean,
+- Verification: `npm test` **42/42** (5 files), server `tsc` clean,
   Vite build clean, ESLint **0 errors** (9 pre-existing warnings).
   Integration tests use loopback fake Grocy/Hermes servers and assert
   GET-only traffic, no secret/URL in the model request, no snapshot in
   persisted messages, kill-switch behavior, and honest degradation.
   Review regressions covered: explicit budget-drop marker, note-only
   shopping items, `due_soon_days` 400-fallback, delimiter/control-char
-  sanitization, exact legacy persona on kill switch.
+  sanitization, strict date validation, and the exact legacy persona
+  on kill switch.
 - Note: the Grocy instance version was not available in the sandbox;
   the `due_soon_days` parameter was verified against the upstream
   `master` OpenAPI spec. Confirm it against the live instance before
