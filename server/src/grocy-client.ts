@@ -18,8 +18,8 @@ const GROCY_TIMEOUT_MS = Number(process.env.GROCY_TIMEOUT_MS || 15000);
 export function grocyFetch(url: string, init?: RequestInit): Promise<Response> {
   const options: RequestInit = { ...init };
   if (httpsAgent && url.startsWith('https://')) {
-    (options as any).agent = httpsAgent;
+    options.agent = httpsAgent;
   }
-  (options as any).signal = (options as any).signal ?? AbortSignal.timeout(GROCY_TIMEOUT_MS);
+  options.signal = options.signal ?? AbortSignal.timeout(GROCY_TIMEOUT_MS);
   return fetch(url, options);
 }

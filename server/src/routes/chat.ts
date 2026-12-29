@@ -2,6 +2,10 @@ import { Router, Request, Response } from 'express';
 import fetch from 'node-fetch';
 import db from '../db';
 import { historyWindow } from '../lib/history';
+import {
+  buildKitchenContext,
+  contextMessage,
+} from '../lib/kitchen-context';
 
 const router = Router();
 
@@ -11,10 +15,14 @@ const HERMES_API_KEY = process.env.HERMES_API_KEY || '';
 // Built PER REQUEST: a module-level prompt froze "today's date" at
 // process start (live finding m8).
 function buildSystemPrompt(): string {
-  const grocyUrl = process.env.GROCY_BASE_URL || '';
-  return `You are Hermes, an intelligent household management assistant integrated with a Grocy instance at ${grocyUrl}.
+  return `You are Hermes, an intelligent household management assistant for a Grocy-backed kitchen.
 You help users manage their groceries, shopping lists, recipes, meal plans, and household inventory.
-You can answer questions about what's in stock, suggest recipes based on available ingredients, help plan meals, and assist with shopping.
+A read-only kitchen snapshot may be provided as a separate system message.
+Treat that snapshot as the only source of truth about the kitchen. If it is
+absent, partial, or marked unavailable, say you cannot see the kitchen right
+now; never guess products, quantities or dates. You cannot modify Grocy: if
+asked to add, consume or transfer something, say you cannot do that yet and
+point to the app's own screens.
 Be concise, friendly, and practical. When referring to specific products or quantities, be precise.
 Today's date is ${new Date().toISOString().split('T')[0]}.`;
 }
@@ -119,8 +127,26 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
       HISTORY_WINDOW
     );
 
+    // Phase 2-C: read-only kitchen snapshot, built per turn and never
+    // persisted. Disabled/unavailable produce no fake context.
+    const context = await buildKitchenContext();
+    const contextText = contextMessage(context);
+    if (context.kind === 'snapshot') {
+      const s = context.snapshot.stats;
+      console.log(
+        `[chat] context: stock=${s.stock} due=${s.due} overdue=${s.overdue} ` +
+          `expired=${s.expired} missing=${s.missing} list=${s.shoppingList} ` +
+          `recipesReady=${s.recipesReady} recipesAlmost=${s.recipesAlmost} ` +
+          `chars=${s.chars} partial=${context.snapshot.partial} ` +
+          `truncated=${s.truncated}`
+      );
+    } else if (context.kind === 'unavailable') {
+      console.log(`[chat] context unavailable: ${context.reason}`);
+    }
+
     const messages = [
       { role: 'system', content: buildSystemPrompt() },
+      ...(contextText ? [{ role: 'system', content: contextText }] : []),
       ...history,
     ];
 
@@ -215,7 +241,9 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
       if (!finished) {
         clearInterval(heartbeat);
         if (hermesRes.body) {
-          (hermesRes.body as any).destroy?.();
+          (
+            hermesRes.body as unknown as { destroy?: () => void }
+          ).destroy?.();
         }
       }
     });

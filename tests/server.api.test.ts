@@ -6,12 +6,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import http from 'http';
 
 process.env.JWT_SECRET = 'test-secret-strong-enough-32-chars-long!';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nk-test-'));
 process.env.GROCY_BASE_URL = 'http://grocy.invalid';
 process.env.HERMES_BASE_URL = 'http://hermes.invalid';
 process.env.HERMES_API_KEY = 'test-key';
+// This suite predates Phase 2-C and never exercises a real chat turn;
+// keep it hermetic (no Grocy lookups at chat time).
+process.env.CHAT_CONTEXT_ENABLED = 'false';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { buildApp } = await import('../server/src/app');
@@ -20,7 +24,7 @@ const { addUser } = await import('../server/src/scripts/add-user');
 
 let base = '';
 let token = '';
-let server: any;
+let server: http.Server;
 
 beforeAll(async () => {
   const app = buildApp();

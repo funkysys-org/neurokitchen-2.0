@@ -1,6 +1,6 @@
 # Phase 2-C — Read-only Grocy context injection
 
-**Status:** Draft for review · **Date:** 2026-12-29 · **Author:** @orchestrator
+**Status:** Implemented on `feat/phase2-context-injection` · **Date:** 2026-12-29 · **Author:** @orchestrator
 **Base:** `main` @ `618586c` (security gate closed, 20/20 tests green)
 **Scope:** the *chat* path only. No frontend changes, no Grocy writes, no
 tool-calling loop, no MCP. Options A (server-side tools) and B (Grocy MCP)
@@ -77,6 +77,7 @@ which yields the server default).
 | Product names for list items | `GET /objects/products` | `id`, `name`, `qu_id_stock` |
 | Units | `GET /objects/quantity_units` | `id`, `name`, `name_plural` |
 | Recipe names | `GET /objects/recipes` | `id`, `name` |
+| Shopping-list names | `GET /objects/shopping_lists` | `id`, `name` |
 | Recipe fulfillment | `GET /recipes/fulfillment` | `recipe_id`, `need_fulfilled`, `missing_products_count` |
 
 All requests carry the existing `GROCY-API-KEY` header and go through
@@ -89,7 +90,7 @@ per-request context timeout (below).
 ```
 stock, volatile, shopping_list             (always, per request)
 catalog: products, quantity_units,
-         recipes                           (in-memory cache, TTL 5 min)
+         recipes, shopping_lists        (in-memory cache, TTL 5 min)
 recipes/fulfillment                        (always, per request)
 ```
 
@@ -168,19 +169,17 @@ TODAY: 2026-12-29
 EXPIRING / DUE
 - Yogurt (Greek): 2 vasetti, best before 2026-12-30 (1 day)
 - Milk: 1.5 L, best before 2026-12-31 (2 days)
-EXPIRED / OVERDUE
-- none
 MISSING (below minimum stock)
 - Eggs: missing 6
 SHOPPING LIST "Spesa" (id 1)
 - Bread ×2 — note: integrale
 - Tomatoes ×1
-STOCK (12 products, showing 12)
-- Flour (00): 1 kg
-- Olive oil: 750 ml
 RECIPES
 - Ready now: Pancakes, Pasta al pomodoro (2)
 - Missing 1–2 products: Omelette (1), Minestrone (2)
+STOCK (12 products, showing 12)
+- Flour (00): 1 kg
+- Olive oil: 750 ml
 [/KITCHEN SNAPSHOT]
 ```
 
@@ -377,3 +376,22 @@ SQLite, **fake Grocy** and **fake Hermes** HTTP servers on localhost:
   inside it.
 - **C — this document.** Smallest change that makes the product promise
   true, read-only, no new secrets, no new infrastructure.
+
+## 15. Implementation notes (2026-12-29)
+
+- `server/src/lib/kitchen-context.ts`: config, deterministic renderer,
+  per-request GET-only builder, catalog TTL cache, `contextMessage`.
+- `server/src/routes/chat.ts`: injects the snapshot as a second system
+  message; logs counts/timings only; no snapshot is persisted.
+- `.env.example` / README: `CHAT_CONTEXT_*` and `GROCY_CATALOG_TTL_MS`
+  documented; README now states the read-only grounding and the
+  remote-Hermes data-sharing implication.
+- Verification: `npm test` **35/35** (5 files), server `tsc` clean,
+  Vite build clean, ESLint **0 errors** (9 pre-existing warnings).
+  Integration tests use loopback fake Grocy/Hermes servers and assert
+  GET-only traffic, no secret/URL in the model request, no snapshot in
+  persisted messages, kill-switch behavior, and honest degradation.
+- Note: the Grocy instance version was not available in the sandbox;
+  the `due_soon_days` parameter was verified against the upstream
+  `master` OpenAPI spec. Confirm it against the live instance before
+  deploying (the client can fall back to the server default).

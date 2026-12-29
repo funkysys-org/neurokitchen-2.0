@@ -10,7 +10,7 @@ A minimalist, production-ready web interface for [Grocy](https://grocy.info) —
 - **Inventory** — track stock levels, expiry dates, and low-stock warnings
 - **Recipes** — browse recipes with adjustable serving counts and ingredient availability
 - **Meal Plan** — weekly calendar view with drag-assign recipes per meal slot
-- **AI Assistant** — chat with a Hermes AI agent that knows your Grocy data, with full conversation history and streaming responses
+- **AI Assistant** — chat with a Hermes AI agent grounded in a read-only snapshot of your live Grocy data (stock, expiry, shopping list, recipes), with full conversation history and streaming responses
 
 ---
 
@@ -75,6 +75,11 @@ cp .env.example .env
 | `HERMES_API_KEY` | Hermes API secret key |
 | `JWT_SECRET` | Secret key used to sign login tokens — set a long random string in production |
 | `PORT` | Port to expose the frontend server (default: `3000`) |
+| `CHAT_CONTEXT_ENABLED` | Inject a read-only Grocy snapshot into chat (default: `true`; `false` restores the pre-context behavior) |
+| `CHAT_CONTEXT_BUDGET_CHARS` | Snapshot size cap in characters (default: `12000`) |
+| `CHAT_CONTEXT_TIMEOUT_MS` | Whole snapshot-build deadline (default: `4000`) |
+| `CHAT_CONTEXT_DUE_SOON_DAYS` | Due-soon window passed to Grocy (default: `5`) |
+| `GROCY_CATALOG_TTL_MS` | Products/units/recipes/lists cache TTL (default: `300000`) |
 
 ### 3. Build and run
 
@@ -201,6 +206,12 @@ HERMES_BASE_URL=http://your-hermes-agent:8080
 HERMES_API_KEY=your_hermes_api_key_here
 JWT_SECRET=change-me-to-a-long-random-string
 PORT=3000
+CHAT_CONTEXT_ENABLED=true
+# Optional tuning (defaults shown):
+# CHAT_CONTEXT_BUDGET_CHARS=12000
+# CHAT_CONTEXT_TIMEOUT_MS=4000
+# CHAT_CONTEXT_DUE_SOON_DAYS=5
+# GROCY_CATALOG_TTL_MS=300000
 ```
 
 Never commit `.env` to version control. The `.gitignore` and `.dockerignore` both exclude it by default.
@@ -253,7 +264,9 @@ constrain the proxy in code.
 
 The AI assistant uses the [Nous Research Hermes](https://huggingface.co/NousResearch) model via its OpenAI-compatible chat completions API. Requests are streamed over Server-Sent Events (SSE) for a real-time typing experience.
 
-The system prompt instructs Hermes to act as a household management assistant with awareness of your Grocy instance URL. Conversation history is saved to SQLite and replayed as context on each new message, so the assistant retains memory within a session.
+The system prompt defines the assistant persona. On every user turn the server also builds a **read-only snapshot** from Grocy (current stock, due/expired products, products below minimum stock, shopping list, recipe fulfillment) and sends it as a separate system message. The snapshot is bounded (12k characters by default), never persisted to chat history, and never contains the Grocy URL or API key. If Grocy is slow or unreachable, Hermes is told the kitchen data is unavailable and instructed not to invent it.
+
+Conversation history is saved to SQLite and replayed as context on each new message, so the assistant retains memory within a session. If Hermes runs outside your LAN/VPN, the kitchen snapshot leaves your network with the chat request — prefer a local Hermes for this feature.
 
 Hermes API compatibility requirements:
 - `POST /v1/chat/completions` with `stream: true`
