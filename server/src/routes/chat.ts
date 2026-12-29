@@ -14,7 +14,17 @@ const HERMES_API_KEY = process.env.HERMES_API_KEY || '';
 
 // Built PER REQUEST: a module-level prompt froze "today's date" at
 // process start (live finding m8).
-function buildSystemPrompt(): string {
+function buildSystemPrompt(contextEnabled: boolean): string {
+  if (!contextEnabled) {
+    // Kill switch: restore the exact pre-2-C persona (including the
+    // Grocy URL it used to receive). No snapshot is built or sent.
+    const grocyUrl = process.env.GROCY_BASE_URL || '';
+    return `You are Hermes, an intelligent household management assistant integrated with a Grocy instance at ${grocyUrl}.
+You help users manage their groceries, shopping lists, recipes, meal plans, and household inventory.
+You can answer questions about what's in stock, suggest recipes based on available ingredients, help plan meals, and assist with shopping.
+Be concise, friendly, and practical. When referring to specific products or quantities, be precise.
+Today's date is ${new Date().toISOString().split('T')[0]}.`;
+  }
   return `You are Hermes, an intelligent household management assistant for a Grocy-backed kitchen.
 You help users manage their groceries, shopping lists, recipes, meal plans, and household inventory.
 A read-only kitchen snapshot may be provided as a separate system message.
@@ -145,7 +155,10 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
     }
 
     const messages = [
-      { role: 'system', content: buildSystemPrompt() },
+      {
+        role: 'system',
+        content: buildSystemPrompt(context.kind !== 'disabled'),
+      },
       ...(contextText ? [{ role: 'system', content: contextText }] : []),
       ...history,
     ];

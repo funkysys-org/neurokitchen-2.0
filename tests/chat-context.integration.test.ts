@@ -188,6 +188,13 @@ describe('chat context injection', () => {
     expect(grocyCalls.length).toBe(0);
     const body = hermesBodies[hermesBodies.length - 1];
     expect(JSON.stringify(body.messages)).not.toContain('KITCHEN SNAPSHOT');
+    const system = body.messages
+      .filter((m: any) => m.role === 'system')
+      .map((m: any) => m.content)
+      .join('\n');
+    expect(system).toContain(
+      'integrated with a Grocy instance at ' + process.env.GROCY_BASE_URL
+    );
   });
 
   it('degrades honestly when Grocy fails', async () => {

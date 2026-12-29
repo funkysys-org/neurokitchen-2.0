@@ -99,8 +99,21 @@ export function contextConfigFromEnv(env: NodeJS.ProcessEnv): ContextConfig {
   };
 }
 
+function cleanText(value: string): string {
+  let printable = '';
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0;
+    printable += code < 32 ? ' ' : ch;
+  }
+  return printable
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function formatQuantity(amount: number, unit?: string): string {
-  return unit ? `${amount} ${unit}` : `${amount}`;
+  return unit ? `${amount} ${cleanText(unit)}` : `${amount}`;
 }
 
 function relativeDay(date: string, today: string): string {
@@ -126,7 +139,7 @@ function byDateThenName(
 }
 
 function stockLine(item: KitchenStockItem, today: string): string {
-  const base = `- ${item.name}: ${formatQuantity(item.amount, item.unit)}`;
+  const base = `- ${cleanText(item.name)}: ${formatQuantity(item.amount, item.unit)}`;
   if (!item.bestBefore) return base;
   return `${base}, best before ${item.bestBefore} (${relativeDay(
     item.bestBefore,
@@ -211,7 +224,9 @@ export function renderSnapshot(
     const shown = data.missing.slice(0, CAPS.missing);
     const lines = [
       'MISSING (below minimum stock)',
-      ...shown.map((i) => `- ${i.name}: missing ${i.amountMissing}`),
+      ...shown.map(
+        (i) => `- ${cleanText(i.name)}: missing ${i.amountMissing}`
+      ),
     ];
     if (data.missing.length > shown.length) {
       lines.push(`…and ${data.missing.length - shown.length} more`);
@@ -236,15 +251,18 @@ export function renderSnapshot(
     }
     for (const [listId, group] of Array.from(groups.entries())) {
       const title = group.name
-        ? `SHOPPING LIST "${group.name}" (id ${listId})`
+        ? `SHOPPING LIST "${cleanText(group.name)}" (id ${listId})`
         : `SHOPPING LIST (id ${listId})`;
       const shown = group.items.slice(0, CAPS.shoppingPerList);
       const lines = [
         title,
         ...shown.map((i) => {
+          if (!i.name) {
+            return `- ${cleanText(i.note ?? '')}`;
+          }
           const amount = i.amount > 0 ? ` ×${i.amount}` : '';
-          const note = i.note ? ` — note: ${i.note}` : '';
-          return `- ${i.name}${amount}${note}`;
+          const note = i.note ? ` — note: ${cleanText(i.note)}` : '';
+          return `- ${cleanText(i.name)}${amount}${note}`;
         }),
       ];
       if (group.items.length > shown.length) {
@@ -273,15 +291,15 @@ export function renderSnapshot(
     const shownAlmost = almost.slice(0, CAPS.recipes);
     if (shownReady.length > 0) {
       lines.push(
-        `- Ready now: ${shownReady.map((r) => r.name).join(', ')} (${
-          ready.length
-        })`
+        `- Ready now: ${shownReady
+          .map((r) => cleanText(r.name))
+          .join(', ')} (${ready.length})`
       );
     }
     if (shownAlmost.length > 0) {
       lines.push(
         `- Missing 1–2 products: ${shownAlmost
-          .map((r) => `${r.name} (${r.missingCount})`)
+          .map((r) => `${cleanText(r.name)} (${r.missingCount})`)
           .join(', ')}`
       );
     }
@@ -301,7 +319,9 @@ export function renderSnapshot(
     const noun = data.stock.length === 1 ? 'product' : 'products';
     const lines = [
       `STOCK (${data.stock.length} ${noun}, showing ${shown.length})`,
-      ...shown.map((i) => `- ${i.name}: ${formatQuantity(i.amount, i.unit)}`),
+      ...shown.map(
+        (i) => `- ${cleanText(i.name)}: ${formatQuantity(i.amount, i.unit)}`
+      ),
     ];
     if (data.stock.length > shown.length) {
       lines.push(`…and ${data.stock.length - shown.length} more products`);
@@ -315,17 +335,24 @@ export function renderSnapshot(
   }
 
   // Budget enforcement: drop lowest-value sections first, then trim
-  // lines, then (pathological) hard-trim. The closing tag is preserved.
+  // lines, then (pathological) hard-trim. The closing tag is preserved
+  // and every omission is explicit in the prompt.
   let finalSections = [...sections];
   let text = assemble(finalSections);
   if (text.length > opts.budgetChars) {
     truncated = true;
+    let dropped = 0;
+    const markerFor = (n: number) =>
+      `…[${n} section${n === 1 ? '' : 's'} omitted to fit budget]`;
+
     while (
       finalSections.length > 1 &&
       assemble(finalSections).length > opts.budgetChars
     ) {
       finalSections.pop();
+      dropped++;
     }
+
     if (
       finalSections.length === 1 &&
       assemble(finalSections).length > opts.budgetChars
@@ -343,6 +370,25 @@ export function renderSnapshot(
       kept.push('…[truncated]');
       finalSections = [kept.join('\n')];
     }
+
+    if (assemble(finalSections).length > opts.budgetChars) {
+      finalSections = [];
+      dropped++;
+    }
+
+    if (dropped > 0) {
+      let marker = markerFor(dropped);
+      while (
+        finalSections.length > 0 &&
+        assemble([...finalSections, marker]).length > opts.budgetChars
+      ) {
+        finalSections.pop();
+        dropped++;
+        marker = markerFor(dropped);
+      }
+      finalSections.push(marker);
+    }
+
     text = assemble(finalSections);
     if (text.length > opts.budgetChars) {
       const room = Math.max(
@@ -474,18 +520,35 @@ function mapMissing(raw: unknown): KitchenMissingItem[] {
 
 function mapShopping(raw: unknown, catalog: Catalog): KitchenShoppingItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((row: any) => {
-    const productId = num(row?.product_id);
+  const out: KitchenShoppingItem[] = [];
+  for (const row of raw as any[]) {
     const listId = num(row?.shopping_list_id);
+    const note = typeof row?.note === 'string' ? row.note : null;
+    const rawProductId = row?.product_id;
+    const productId = rawProductId == null ? 0 : num(rawProductId);
+    if (productId === 0) {
+      // Grocy note-only items carry no product: render the note, not
+      // a fake "Product #0".
+      if (!note || note.trim().length === 0) continue;
+      out.push({
+        listId,
+        listName: catalog.shoppingLists.get(listId),
+        name: '',
+        amount: 0,
+        note,
+      });
+      continue;
+    }
     const product = catalog.products.get(productId);
-    return {
+    out.push({
       listId,
       listName: catalog.shoppingLists.get(listId),
       name: product?.name ?? `Product #${productId}`,
       amount: num(row?.amount),
-      note: typeof row?.note === 'string' ? row.note : null,
-    };
-  });
+      note,
+    });
+  }
+  return out;
 }
 
 function mapRecipes(
@@ -622,8 +685,30 @@ export async function buildKitchenContext(
       },
       signal: controller.signal,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`) as Error & {
+        status?: number;
+      };
+      err.status = res.status;
+      throw err;
+    }
     return res.json();
+  };
+
+  // Grocy version drift: master uses due_soon_days; older releases used
+  // expiring_days (or reject the parameter). On HTTP 400, retry without
+  // the query string so the server default applies.
+  const getVolatile = async (): Promise<any> => {
+    try {
+      return await getJson(
+        `/stock/volatile?due_soon_days=${config.dueSoonDays}`
+      );
+    } catch (err) {
+      if ((err as { status?: number }).status === 400) {
+        return getJson('/stock/volatile');
+      }
+      throw err;
+    }
   };
 
   try {
@@ -632,7 +717,7 @@ export async function buildKitchenContext(
         const [stockR, volatileR, shoppingR, fulfillmentR, catalogR] =
           await Promise.allSettled([
             getJson('/stock'),
-            getJson(`/stock/volatile?due_soon_days=${config.dueSoonDays}`),
+            getVolatile(),
             getJson('/objects/shopping_list'),
             getJson('/recipes/fulfillment'),
             loadCatalog(getJson, baseUrl, config.catalogTtlMs, now.getTime()),

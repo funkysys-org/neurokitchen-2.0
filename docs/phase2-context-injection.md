@@ -185,8 +185,10 @@ STOCK (12 products, showing 12)
 
 Rules:
 
-- Product names are copied verbatim from Grocy (Italian names stay
-  Italian); the assistant answers in the user's language.
+- Product names are copied from Grocy (Italian names stay Italian);
+  control characters and delimiter brackets are neutralized
+  (`[`→`(`, `]`→`)`) so data cannot forge the snapshot delimiters or
+  inject extra prompt lines. The assistant answers in the user's language.
 - Dates are `YYYY-MM-DD`; relative hints (`1 day`, `overdue 2 days`) are
   computed against `TODAY` server-side, not by the model.
 - Empty sections are omitted; if *all* sections are empty the block says
@@ -196,8 +198,9 @@ Rules:
   and the unit is known; otherwise the raw number with no invented unit.
 - Quantities are the raw Grocy numbers; no unit conversion, no price
   totals beyond what Grocy returns.
-- Truncation is explicit: `…and 14 more products (ask for a specific
-  product)`. The snapshot never silently drops data.
+- Truncation is explicit: `…and N more`, `…[truncated]`, and
+  `…[N sections omitted to fit budget]`. A section is never dropped
+  silently, and the closing tag is always present.
 
 ### Budget and priority
 
@@ -386,11 +389,14 @@ SQLite, **fake Grocy** and **fake Hermes** HTTP servers on localhost:
 - `.env.example` / README: `CHAT_CONTEXT_*` and `GROCY_CATALOG_TTL_MS`
   documented; README now states the read-only grounding and the
   remote-Hermes data-sharing implication.
-- Verification: `npm test` **35/35** (5 files), server `tsc` clean,
+- Verification: `npm test` **39/39** (5 files), server `tsc` clean,
   Vite build clean, ESLint **0 errors** (9 pre-existing warnings).
   Integration tests use loopback fake Grocy/Hermes servers and assert
   GET-only traffic, no secret/URL in the model request, no snapshot in
   persisted messages, kill-switch behavior, and honest degradation.
+  Review regressions covered: explicit budget-drop marker, note-only
+  shopping items, `due_soon_days` 400-fallback, delimiter/control-char
+  sanitization, exact legacy persona on kill switch.
 - Note: the Grocy instance version was not available in the sandbox;
   the `due_soon_days` parameter was verified against the upstream
   `master` OpenAPI spec. Confirm it against the live instance before
