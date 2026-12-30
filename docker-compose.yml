@@ -53,12 +53,12 @@ services:
       - grocy
       - hermes
     environment:
+      - JWT_SECRET=${JWT_SECRET}
       - GROCY_BASE_URL=http://grocy/api
       - GROCY_API_KEY=${GROCY_API_KEY} 
       - HERMES_BASE_URL=http://hermes:8642/v1
       - HERMES_API_KEY=${CHEF_API_KEY}
       - CHAT_CONTEXT_ENABLED=false
-    # Rimosso il volume .:/app per evitare di sovrascrivere il dist compilato nell'immagine
     volumes:
       - neurokitchen_data:/app/data
 
