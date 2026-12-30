@@ -57,10 +57,11 @@ services:
       - GROCY_API_KEY=${GROCY_API_KEY} 
       - HERMES_BASE_URL=http://hermes:8642/v1
       - HERMES_API_KEY=${CHEF_API_KEY}
-      - CHAT_CONTEXT_ENABLED=false # Disabilitato: ora usiamo MCP
+      - CHAT_CONTEXT_ENABLED=false
+    # Rimosso il volume .:/app per evitare di sovrascrivere il dist compilato nell'immagine
     volumes:
-      - .:/app
-      - /app/node_modules
+      - neurokitchen_data:/app/data
 
 volumes:
   grocy_data:
+  neurokitchen_data:
