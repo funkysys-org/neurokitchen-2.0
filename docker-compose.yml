@@ -18,8 +18,8 @@ services:
       dockerfile: Dockerfile
     container_name: neurokitchen-mcp-grocy
     restart: always
-    stdin_open: true # Mantiene aperto stdin per il protocollo MCP
-    tty: true        # Simula un terminale per evitare il crash
+    stdin_open: true
+    tty: true
     environment:
       - GROCY_BASE_URL=http://grocy/api
       - GROCY_API_KEY=${GROCY_API_KEY}
@@ -31,15 +31,17 @@ services:
     image: nousresearch/hermes-agent:latest
     container_name: neurokitchen-hermes
     restart: always
-    stdin_open: true # Evita il "Input is not a terminal" shutdown
-    tty: true       # Assicura che Hermes veda un terminale attivo
+    stdin_open: true
+    tty: true
     ports:
       - "8642:8642"
     environment:
       - HERMES_PROFILE=chef
+      - HERMES_PROFILES_DIR=/root/.hermes/profiles
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_PORT=8642
+      - ALLOW_INTERNAL_NETWORKS=true
     volumes:
       - /home/dcalamai/.hermes/profiles:/root/.hermes/profiles
       - /home/dcalamai/.hermes/skills:/root/.hermes/skills
