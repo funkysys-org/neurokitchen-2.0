@@ -1,39 +1,66 @@
 services:
-  grocy-frontend:
-    build:
-      context: .
+  # --- Istanza Grocy (con SQLite) ---
+  grocy:
+    image: lindavs/grocy:latest
+    container_name: neurokitchen-grocy
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      - DB_TYPE=sqlite
+    volumes:
+      - grocy_data:/config
+
+  # --- MCP Server per Grocy ---
+  mcp-grocy:
+    build: 
+      context: ./server-mcp-grocy
       dockerfile: Dockerfile
-    container_name: grocy-frontend
-    restart: unless-stopped
+    container_name: neurokitchen-mcp-grocy
+    restart: always
+    environment:
+      - GROCY_BASE_URL=http://grocy/api
+      - GROCY_API_KEY=${GROCY_API_KEY}
+    depends_on:
+      - grocy
+
+  # --- Core Hermes (Agent Chef) ---
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: neurokitchen-hermes
+    restart: always
+    ports:
+      - "8642:8642"
+    environment:
+      - HERMES_PROFILE=chef
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
+      - API_SERVER_PORT=8642
+    volumes:
+      - /home/dcalamai/.hermes/profiles:/root/.hermes/profiles
+      - /home/dcalamai/.hermes/skills:/root/.hermes/skills
+    depends_on:
+      - mcp-grocy
+
+  # --- Backend App NeuroKitchen ---
+  app:
+    build: .
+    container_name: neurokitchen-app
+    restart: always
     ports:
       - "3000:3000"
-    env_file:
-      - .env
+    depends_on:
+      - grocy
+      - hermes
     environment:
-      - DATA_DIR=/app/data
+      - GROCY_BASE_URL=http://grocy/api
+      - GROCY_API_KEY=${GROCY_API_KEY} 
+      - HERMES_BASE_URL=http://hermes:8642/v1
+      - HERMES_API_KEY=${CHEF_API_KEY}
+      - CHAT_CONTEXT_ENABLED=false # Disabilitato: ora usiamo MCP
     volumes:
-      - grocy-data:/app/data
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    # hardening: the app writes only to /app/data
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 512m
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+      - .:/app
+      - /app/node_modules
 
 volumes:
-  grocy-data:
-    driver: local
+  grocy_data:
