@@ -2,9 +2,17 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');
+// Use process.env.DATA_DIR or fallback to a safe path inside the app directory
+const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
+
 if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  } catch (err: any) {
+    console.error(`[db] Error creating data directory ${DATA_DIR}: ${err.message}`);
+    // If we are in a container, we might not have permissions to create the folder
+    // But the volume should already be there.
+  }
 }
 
 const DB_PATH = path.join(DATA_DIR, 'app.db');
