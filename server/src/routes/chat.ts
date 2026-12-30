@@ -220,8 +220,9 @@ router.post('/sessions/:id/messages', async (req: Request, res: Response) => {
       res.status(500).json({ error: 'Failed to reach Hermes agent' });
     } else {
       res.write(`data: ${JSON.stringify({ error: 'Stream error' })}\\n\\n`);
+      res.end();
     }
   }
-}
+});
 
 export default router;
